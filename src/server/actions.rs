@@ -19,6 +19,12 @@ impl Game {
             return Err("Debes reaparecer".into());
         }
         let here = self.player(n).loc;
+        if self.online[n].sleeping {
+            self.wake(n, "Te has levantado");
+            if matches!(a, Action::Use(pos) if here.at(pos)==self.player(n).spawn) {
+                return Ok(());
+            }
+        }
         match a {
             Action::Move(x, y) => self.walk(n, x, y),
             Action::Select(slot) if slot < 9 => {
@@ -91,7 +97,7 @@ impl Game {
         }
         Ok(())
     }
-    fn reachable(&mut self, n: &str, l: Location) -> bool {
+    pub(super) fn reachable(&mut self, n: &str, l: Location) -> bool {
         let here = self.player(n).loc;
         here.near(l, self.state.rules.reach) && self.sight(here, l)
     }
@@ -220,7 +226,7 @@ impl Game {
                 }
                 self.edit(l).tile.object = Some("door".into())
             }
-            Some("bed") => self.player_mut(n).spawn = l,
+            Some("bed") => self.use_bed(n, l),
             Some("chest") => {
                 self.edit(l).chest.get_or_insert_with(Inventory::chest);
                 self.session(n).chest = Some(l)
@@ -234,6 +240,7 @@ impl Game {
                     .any(|r| r.station.as_deref() == Some(id)) => {}
             _ => return Err("Nada que usar aquí".into()),
         }
+        self.remember_structure(n, l);
         Ok(())
     }
     fn place(&mut self, n: &str, l: Location) -> Outcome {
@@ -276,6 +283,7 @@ impl Game {
             }
             c.tile.object = Some(id)
         }
+        self.remember_structure(n, l);
         Ok(())
     }
     pub(super) fn wear(&mut self, n: &str, slot: usize) {
@@ -383,6 +391,7 @@ impl Game {
         if c.tile.object.take().is_none() {
             c.tile.floor = None
         }
+        c.known_as.clear();
         c.ripe_at = None;
         if let Some(inv) = c.chest.take() {
             loot.extend(inv.slots.into_iter().flatten())

@@ -14,6 +14,9 @@ impl Game {
         if self.player(n).hp == 0 {
             return;
         }
+        if self.online[n].sleeping {
+            self.wake(n, "El daño te ha despertado");
+        }
         let mut damage = raw;
         if !hunger {
             let reduction = self

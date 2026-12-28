@@ -1,6 +1,8 @@
 use super::view::View;
 use super::*;
 
+mod sleep;
+
 fn game() -> Game {
     let mut game = Game::new(Save::new(72), false).unwrap();
     game.join("Sol").unwrap();
@@ -216,4 +218,101 @@ fn walking_keeps_daylit_trees_and_boulders_at_their_world_positions() {
     g.state.tick = g.state.rules.hz * g.state.rules.day_seconds / 2;
     let night = view.update(&mut g, "Sol").unwrap();
     assert!(cell(&night, 6).tile.object.is_none());
+}
+
+#[test]
+fn walking_around_a_corner_preserves_the_visible_house_but_not_station_access() {
+    let mut g = game();
+    let door = Pos::new(2, 0);
+    let bench = Pos::new(2, 1);
+    let wall = Pos::new(1, 0);
+    for (id, pos) in [("door", door), ("bench", bench), ("wall", wall)] {
+        g.player_mut("Sol").bag.slots[0] = Some(g.data.stack(id, 1));
+        g.act("Sol", Action::Place(pos)).unwrap();
+    }
+    let mut view = View::default();
+    let mut tiles = HashMap::new();
+    for (dx, dy) in [(0, 1), (1, 0), (-1, 0), (0, -1)] {
+        g.act("Sol", Action::Move(dx, dy)).unwrap();
+        for _ in 0..4 {
+            g.tick();
+        }
+        let delta = view.update(&mut g, "Sol").unwrap();
+        tiles.extend(delta.cells.into_iter().map(|c| (c.pos, c.tile.object)));
+        for (pos, id) in [(door, "door"), (bench, "bench"), (wall, "wall")] {
+            assert_eq!(
+                g.tile(Location::default().at(pos)).object.as_deref(),
+                Some(id)
+            );
+            assert_eq!(
+                tiles[&pos].as_deref(),
+                Some(id),
+                "desde {:?}",
+                g.player("Sol").loc.pos
+            );
+        }
+    }
+    assert!(g.stations(g.player("Sol").loc).is_empty());
+    assert!(g.act("Sol", Action::Use(bench)).is_err());
+    assert!(g.act("Sol", Action::Use(door)).is_err());
+}
+
+#[test]
+fn remembered_buildings_survive_reload_and_are_private_to_each_observer() {
+    let mut g = game();
+    let at = |x| Location::default().at(Pos::new(x, 0));
+    // Partida anterior al campo known_as. La mesa se aprende al verla.
+    g.edit(at(2)).tile.object = Some("bench".into());
+    let saved = serde_json::to_string(&g.state).unwrap();
+    assert!(!saved.contains("known_as"));
+    let mut g = Game::new(serde_json::from_str(&saved).unwrap(), false).unwrap();
+    g.join("Sol").unwrap();
+    let visible = View::default().update(&mut g, "Sol").unwrap();
+    assert_eq!(cell(&visible, 2).tile.object.as_deref(), Some("bench"));
+
+    g.edit(at(1)).tile.object = Some("wall".into());
+    g.drop_at(at(2), g.data.stack("wood", 1));
+    let saved = serde_json::to_string(&g.state).unwrap();
+    let mut g = Game::new(serde_json::from_str(&saved).unwrap(), false).unwrap();
+    g.join("Sol").unwrap();
+    g.join("Luna").unwrap();
+    g.player_mut("Luna").loc = at(-1);
+    let known = View::default().update(&mut g, "Sol").unwrap();
+    let unknown = View::default().update(&mut g, "Luna").unwrap();
+    assert_eq!(cell(&known, 2).tile.object.as_deref(), Some("bench"));
+    assert!(cell(&known, 2).drop.is_none());
+    assert!(cell(&unknown, 2).tile.object.is_none());
+    assert!(cell(&unknown, 2).drop.is_none());
+}
+
+#[test]
+fn door_memory_tracks_observed_toggles_and_is_cleared_on_dismantling() {
+    let mut g = game();
+    let at = |x| Location::default().at(Pos::new(x, 0));
+    let door = at(2);
+    g.player_mut("Sol").bag.slots[0] = Some(g.data.stack("door", 1));
+    g.act("Sol", Action::Place(door.pos)).unwrap();
+    g.edit(at(1)).tile.object = Some("wall".into());
+    g.join("Luna").unwrap();
+    g.player_mut("Luna").loc = at(3);
+    g.act("Luna", Action::Use(door.pos)).unwrap();
+    let hidden = View::default().update(&mut g, "Sol").unwrap();
+    assert_eq!(cell(&hidden, 2).tile.object.as_deref(), Some("door"));
+    g.edit(at(1)).tile.object = None;
+    let visible = View::default().update(&mut g, "Sol").unwrap();
+    assert_eq!(cell(&visible, 2).tile.object.as_deref(), Some("open_door"));
+    g.edit(at(1)).tile.object = Some("wall".into());
+    let hidden = View::default().update(&mut g, "Sol").unwrap();
+    assert_eq!(cell(&hidden, 2).tile.object.as_deref(), Some("open_door"));
+    g.act("Luna", Action::Hit(door.pos)).unwrap();
+    for _ in 0..g.state.rules.hz * 2 {
+        g.tick()
+    }
+    assert!(g.tile(door).object.is_none());
+    let removed = View::default().update(&mut g, "Sol").unwrap();
+    assert!(cell(&removed, 2).tile.object.is_none());
+    g.player_mut("Luna").bag.slots[0] = Some(g.data.stack("chest", 1));
+    g.act("Luna", Action::Place(door.pos)).unwrap();
+    let replaced = View::default().update(&mut g, "Sol").unwrap();
+    assert!(cell(&replaced, 2).tile.object.is_none());
 }

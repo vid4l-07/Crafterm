@@ -61,8 +61,10 @@ En Kitty puedes mantener pulsadas dos direcciones. En otras terminales el movimi
 - Recoge bayas, caza ovejas y conejos, cocina carne en una hoguera o prepara pan. Usa una azada en suelo libre, coloca semillas y espera unos 100 segundos. Cosecha el trigo con F. Las semillas salen de la hierba, las zarzas y el trigo.
 - Las hachas aceleran la tala, las palas levantan suelos y los picos abren rocas y vetas. La progresión es madera, piedra, hierro y cristal. Para combatir selecciona una espada o un arco con flechas en la mochila. Apunta a la casilla del enemigo. Las flechas tardan en llegar y los obstáculos las detienen.
 - Los tablones permiten cruzar el agua. Sobre un suelo puedes colocar un muro, puerta, valla, mesa, cofre, horno, cama, antorcha u hoguera. Usa F para abrir y cerrar puertas. Para desmontar, golpea primero lo que haya encima del suelo. Vacía los cofres antes si quieres elegir dónde guardar su contenido.
-- Usa F en una cama para fijar la reaparición. Al morir, todo el equipo e inventario queda en el lugar de la muerte. Vuelve y pasa por encima de los objetos o usa F. Otro jugador también puede recogerlos.
-- Las antorchas y hogueras iluminan incluso lejos del jugador. La silueta de una cueva permanece visible en la penumbra. El contenido de una zona oscura o tras una pared queda oculto. El mapa recuerda el terreno que alcanzaste a ver.
+- **Dormir.** Apunta a una cama y pulsa F o haz clic derecho. Siempre fija tu punto de reaparición. En la superficie, desde las 18:00 hasta antes de las 06:00, también saltas a las 08:00 de la mañana. El salto de hora mantiene los plazos del hambre, los cultivos, los hornos y el combate.
+- En multijugador tienen que acostarse todos los jugadores vivos y conectados que estén en la superficie. Puedes levantarte moviéndote o usando de nuevo la cama. Si recibes daño o pierdes el acceso a la cama, se cancela tu descanso. En las mazmorras la cama solo fija la reaparición.
+- Al morir, todo el equipo e inventario queda en el lugar de la muerte. Vuelve y pasa por encima de los objetos o usa F. Otro jugador también puede recogerlos.
+- Las antorchas y hogueras iluminan incluso lejos del jugador. La silueta de una cueva permanece visible en la penumbra. Recuerdas el aspecto de las construcciones que colocaste o viste, incluso al doblar una esquina. Necesitas visión directa para interactuar con ellas. Las criaturas y el botín quedan ocultos tras las paredes y en la oscuridad. El mapa recuerda el terreno que alcanzaste a ver.
 
 ## Guardado y carga
 

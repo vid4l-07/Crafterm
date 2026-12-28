@@ -60,6 +60,8 @@ pub struct Block {
     pub opaque: bool,
     /// Elementos de superficie visibles por encima de otros del mismo tipo.
     pub scenery: bool,
+    /// Construcción fija cuyo aspecto puede recordar cada jugador.
+    pub structure: bool,
     pub tool: String,
     pub tier: u16,
     /// El valor cero indica un bloque permanente.

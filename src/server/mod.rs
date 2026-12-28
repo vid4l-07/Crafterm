@@ -5,6 +5,7 @@ mod combat;
 mod creatures;
 mod network;
 mod save;
+mod time;
 mod view;
 
 use crate::{
@@ -25,6 +26,8 @@ struct Session {
     attack: u64,
     work: Option<Work>,
     chest: Option<Location>,
+    sleeping: bool,
+    notice: Option<String>,
 }
 struct Work {
     loc: Location,
@@ -96,10 +99,6 @@ impl Game {
     fn delay(&self, seconds: f32) -> u64 {
         (seconds * self.state.rules.hz as f32).ceil().max(1.) as u64
     }
-    fn phase(&self) -> f32 {
-        let day = self.state.rules.hz * self.state.rules.day_seconds;
-        ((self.state.tick % day) as f32 / day as f32 + 0.34).fract()
-    }
     fn rand(&mut self) -> u64 {
         self.random = self
             .random
@@ -126,6 +125,16 @@ impl Game {
             tile: self.world.tile(loc.zone, loc.pos).clone(),
             ..Default::default()
         })
+    }
+    // Recordar una construcción no modifica la casilla ni invalida las demás vistas.
+    fn remember_structure(&mut self, name: &str, loc: Location) {
+        if let Some(change) = self.state.changes.get_mut(&loc)
+            && let Some(id) = &change.tile.object
+            && self.data.blocks[id].structure
+            && change.known_as.get(name) != Some(id)
+        {
+            change.known_as.insert(name.into(), id.clone());
+        }
     }
     fn solid(&mut self, loc: Location) -> bool {
         let t = self.tile(loc);
@@ -227,6 +236,7 @@ impl Game {
         }
         self.update_mobs();
         self.fly();
+        self.check_sleep();
     }
 }
 

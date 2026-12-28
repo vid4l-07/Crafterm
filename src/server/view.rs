@@ -127,9 +127,14 @@ impl View {
                 let mut tile = g.tile(at).clone();
                 let lit = light.iter().any(|&v| v >= g.state.rules.threshold);
                 let show = lit && world::visible(loc.pos, pos, |p| opaque.contains(&p));
+                let block = tile.object.as_ref().map(|id| &g.data.blocks[id]);
+                let structure = block.is_some_and(|b| b.structure);
                 let mut drop = None;
                 if show {
                     self.visible.insert(pos);
+                    if structure {
+                        g.remember_structure(name, at);
+                    }
                     g.player_mut(name)
                         .explored
                         .entry(at)
@@ -140,12 +145,15 @@ impl View {
                         .get(&at)
                         .and_then(|v| v.last())
                         .map(|s| s.id.clone());
+                } else if structure
+                    && let Some(known) = g.state.changes.get(&at).and_then(|c| c.known_as.get(name))
+                {
+                    // Mantener el último aspecto visto, sin revelar a distancia
+                    // que otro jugador ha abierto o cerrado una puerta.
+                    tile.object = Some(known.clone());
                 } else if !(lit
                     && loc.zone == Zone::Surface
-                    && tile
-                        .object
-                        .as_ref()
-                        .is_some_and(|id| g.data.blocks[id].scenery)
+                    && block.is_some_and(|b| b.scenery)
                     && world::visible(loc.pos, pos, |p| structures.contains(&p)))
                 {
                     // En vista cenital el paisaje iluminado se distingue sobre
@@ -224,7 +232,7 @@ impl View {
             u.bag = self.bag.clone()
         }
         let now = g.state.tick;
-        let day = g.state.rules.hz * g.state.rules.day_seconds;
+        let (day, minute) = g.clock();
         let progress = g.online[name].work.as_ref().map_or(0, |w| {
             1 + ((now - w.start) * 99 / (w.finish - w.start)) as u8
         });
@@ -235,8 +243,8 @@ impl View {
             food: p.food,
             armor: g.armor(name),
             slot: p.slot,
-            day: 1 + (now + day * 34 / 100) / day,
-            minute: (g.phase() * 1440.) as u16,
+            day,
+            minute,
             stations: self.stations.clone(),
             progress,
             death: p.death,

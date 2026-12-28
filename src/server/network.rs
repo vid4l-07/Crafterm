@@ -324,6 +324,9 @@ impl Peer {
         for message in messages {
             self.wire.send(message)?;
         }
+        if let Some(notice) = game.session(name).notice.take() {
+            self.wire.send(&Reply::Notice(notice))?;
+        }
         if let Some(update) = self.view.update(game, name) {
             self.wire.send(&Reply::State(Box::new(update)))?;
         }

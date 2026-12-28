@@ -119,6 +119,8 @@ impl Default for Player {
 #[derive(Debug, Serialize, Deserialize, Default)]
 pub struct Change {
     pub tile: Tile,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub known_as: BTreeMap<String, String>,
     pub chest: Option<Inventory>,
     pub ripe_at: Option<u64>,
     pub furnace: Option<(u64, Stack)>,
@@ -139,6 +141,8 @@ pub struct Save {
     pub format: u16,
     pub seed: u64,
     pub tick: u64,
+    #[serde(default)]
+    pub skipped_ticks: u64,
     pub generation: WorldConfig,
     pub rules: Rules,
     pub players: BTreeMap<String, Player>,
@@ -154,6 +158,7 @@ impl Save {
             seed,
             format: FORMAT,
             tick: 0,
+            skipped_ticks: 0,
             generation: WorldConfig::default(),
             rules: Rules::default(),
             players: BTreeMap::new(),
@@ -232,6 +237,7 @@ impl Save {
                 .object
                 .iter()
                 .chain(&c.tile.floor)
+                .chain(c.known_as.values())
                 .any(|s| !data.blocks.contains_key(s))
                 || c.chest
                     .as_ref()
