@@ -1,4 +1,4 @@
-# Lumbre
+# Crafterm
 
 Un sandbox de supervivencia en tiempo real para la terminal de Linux. Empiezas con las manos vacías en una pradera. Puedes vivir de la caza y los cultivos, tender puentes, levantar una casa o llevar un pico de hierro y un puñado de antorchas a las cuevas. El mundo sigue el ciclo de día y noche y admite varios jugadores en la misma red.
 
