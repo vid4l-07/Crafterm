@@ -1,0 +1,31 @@
+{
+  "chunk_size": 16,
+  "load_distance": 3,
+  "biome_scale": 44,
+  "river_scale": 58,
+  "river_width": 0.024,
+  "lake_threshold": 0.24,
+  "entrance_probability": 0.0014,
+  "biomes": [
+    {
+      "ground": "grass", "height": 0.46, "moisture": 0.43,
+      "objects": {"tree": 0.055, "bush": 0.032, "grass_tuft": 0.11, "boulder": 0.024, "coal_ore": 0.004}
+    },
+    {
+      "ground": "forest", "height": 0.48, "moisture": 0.75,
+      "objects": {"tree": 0.29, "bush": 0.075, "grass_tuft": 0.05, "boulder": 0.024, "coal_ore": 0.007}
+    },
+    {
+      "ground": "sand", "height": 0.44, "moisture": 0.14,
+      "objects": {"cactus": 0.075, "boulder": 0.052, "iron_ore": 0.009}
+    },
+    {
+      "ground": "rock", "height": 0.79, "moisture": 0.52,
+      "objects": {"boulder": 0.23, "coal_ore": 0.055, "iron_ore": 0.044, "grass_tuft": 0.021}
+    }
+  ],
+  "cave_size": 63,
+  "cave_iterations": 5,
+  "cave_wall_probability": 0.46,
+  "cave_ores": {"crystal_ore": 0.085, "coal_ore": 0.045, "iron_ore": 0.055}
+}

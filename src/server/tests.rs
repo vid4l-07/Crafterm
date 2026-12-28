@@ -1,0 +1,219 @@
+use super::view::View;
+use super::*;
+
+fn game() -> Game {
+    let mut game = Game::new(Save::new(72), false).unwrap();
+    game.join("Sol").unwrap();
+    game
+}
+fn creature(g: &mut Game, kind: &str, x: i32, y: i32) {
+    let loc = g.player("Sol").loc.at(Pos::new(x, y));
+    g.state.mobs.push(Mob {
+        loc,
+        kind: kind.into(),
+        hp: g.data.mobs[kind].hp,
+        next: 0,
+        attack: 0,
+        flee: 0,
+    })
+}
+fn cell(u: &Update, x: i32) -> &Cell {
+    u.cells.iter().find(|c| c.pos == Pos::new(x, 0)).unwrap()
+}
+
+#[test]
+fn masked_terrain_deltas_and_torch_behind_wall() {
+    let mut g = game();
+    g.state.tick = g.state.rules.hz * g.state.rules.day_seconds / 2;
+    let at = |x| Location::default().at(Pos::new(x, 0));
+    let mut view = View::default();
+    g.edit(at(6)).tile.object = Some("iron_ore".into());
+    g.drop_at(at(5), g.data.stack("wood", 3));
+    creature(&mut g, "zombie", 5, 0);
+    let dark = view.update(&mut g, "Sol").unwrap();
+    assert!(cell(&dark, 6).tile.object.is_none());
+    assert_eq!(cell(&dark, 5).light, world::daylight(0.));
+    assert!(cell(&dark, 5).drop.is_none());
+    assert_eq!(dark.actors.unwrap().len(), 1);
+    assert!(view.update(&mut g, "Sol").is_none());
+
+    g.edit(at(1)).tile.object = Some("wall".into());
+    g.edit(at(4)).tile.object = Some("torch".into());
+    let occluded = view.update(&mut g, "Sol").unwrap();
+    assert!(cell(&occluded, 5).light[0] > 180);
+    assert!(cell(&occluded, 5).drop.is_none());
+    assert!(cell(&occluded, 6).tile.object.is_none());
+    assert!(!g.player("Sol").explored.contains_key(&at(5)));
+    assert!(occluded.actors.is_none());
+
+    g.edit(at(1)).tile.object = None;
+    let lit = view.update(&mut g, "Sol").unwrap();
+    assert_eq!(cell(&lit, 6).tile.object.as_deref(), Some("iron_ore"));
+    assert_eq!(cell(&lit, 5).drop.as_deref(), Some("wood"));
+    assert_eq!(lit.actors.unwrap().len(), 2);
+    assert!(lit.bag.is_none());
+    g.edit(at(4)).tile.object = None;
+    let again = view.update(&mut g, "Sol").unwrap();
+    assert!(cell(&again, 6).tile.object.is_none() && cell(&again, 6).known);
+    assert_eq!(again.actors.unwrap().len(), 1);
+}
+
+#[test]
+fn arrows_travel_hit_and_collide_with_new_obstacles() {
+    let mut g = game();
+    creature(&mut g, "rabbit", 4, 0);
+    g.state.mobs[0].next = 100;
+    for (i, id) in ["bow", "arrow"].into_iter().enumerate() {
+        g.player_mut("Sol").bag.slots[i] = Some(g.data.stack(id, i as u16 + 1));
+    }
+    let target = Pos::new(4, 0);
+    g.act("Sol", Action::Hit(target)).unwrap();
+    assert!(g.act("Sol", Action::Hit(target)).is_err());
+    g.tick();
+    assert_eq!(g.shots[0].loc.pos, Pos::new(1, 0));
+    let obstacle = Location::default().at(Pos::new(2, 0));
+    g.edit(obstacle).tile.object = Some("wall".into());
+    for _ in 0..18 {
+        g.tick()
+    }
+    assert!(g.shots.is_empty());
+    assert_eq!(g.state.mobs[0].hp, g.data.mobs["rabbit"].hp);
+    g.edit(obstacle).tile.object = None;
+    g.act("Sol", Action::Hit(target)).unwrap();
+    for _ in 0..15 {
+        g.tick()
+    }
+    assert!(g.state.mobs.is_empty());
+    assert_eq!(g.player("Sol").bag.count("arrow"), 0);
+    assert_eq!(g.state.drops[&obstacle.at(target)][0].id, "meat")
+}
+
+#[test]
+fn hostile_walks_around_barrier_and_animals_flee() {
+    let mut g = game();
+    g.state.rules.mob_limit = 0;
+    let wall = Location::default().at(Pos::new(1, 0));
+    g.edit(wall).tile.object = Some("wall".into());
+    creature(&mut g, "zombie", 2, 0);
+    for _ in 0..120 {
+        g.tick();
+        assert_ne!(g.state.mobs[0].loc, wall);
+    }
+    assert!(g.player("Sol").hp < 100);
+    g.state.mobs.clear();
+    creature(&mut g, "sheep", 0, 1);
+    g.act("Sol", Action::Hit(Pos::new(0, 1))).unwrap();
+    g.tick();
+    assert!(g.state.mobs[0].loc.pos.dist(Pos::default()) > 1.);
+}
+
+#[test]
+fn obsolete_content_is_rejected_before_startup() {
+    let mut state = Save::new(10);
+    state.generation.cave_ores.clear();
+    state.generation.cave_ores.insert("absent".into(), 0.1);
+    assert!(Game::new(state, false).is_err());
+}
+
+#[test]
+fn protocol_round_trip_and_maximum_view() {
+    let mut g = game();
+    g.state.rules.vision = 64;
+    let mut view = View::default();
+    view.resize(i32::MAX, i32::MAX);
+    let packet = Reply::State(Box::new(view.update(&mut g, "Sol").unwrap()));
+    let wire = serde_json::to_vec(&packet).unwrap();
+    assert!(wire.len() <= MAX_UPDATE);
+    let Reply::State(update) = serde_json::from_slice(&wire).unwrap() else {
+        panic!()
+    };
+    assert_eq!(update.cells.len(), 129 * 97);
+    assert_eq!(update.status.unwrap().hp, 100);
+}
+
+#[test]
+fn dusk_allows_hostiles_even_when_animals_filled_their_quota() {
+    let mut g = game();
+    g.state.rules.mob_limit = 4;
+    g.state.rules.spawn_seconds = 1;
+    g.data
+        .mobs
+        .retain(|id, _| matches!(id.as_str(), "sheep" | "zombie"));
+    for _ in 0..g.state.rules.hz * 5 {
+        g.tick()
+    }
+    assert_eq!(g.state.mobs.len(), 2);
+    assert!(g.state.mobs.iter().all(|m| m.kind == "sheep"));
+    g.state.tick = g.state.rules.hz * g.state.rules.day_seconds / 2;
+    for _ in 0..g.state.rules.hz * 3 {
+        g.tick()
+    }
+    assert!(g.state.mobs.iter().any(|m| m.kind == "zombie"));
+}
+
+#[test]
+fn underground_encounters_and_clocks_are_independent() {
+    let mut g = game();
+    g.join("Luna").unwrap();
+    let entrance = Pos::new(12, 0);
+    let at = Location {
+        zone: Zone::Cave(entrance),
+        pos: g.world.cave_spawn(entrance),
+    };
+    g.player_mut("Sol").loc = at;
+    g.state.rules.spawn_seconds = 1;
+    g.data.mobs.retain(|id, _| id == "wraith");
+    let ambient = g.light_at(at.at(at.pos.offset(8, 0)));
+    for _ in 0..g.state.rules.hz * 4 {
+        g.tick()
+    }
+    assert!(g.state.mobs.iter().any(|m| m.loc.zone == at.zone));
+    assert!(g.state.mobs.iter().all(|m| m.loc.zone == at.zone));
+    let before = g.light_at(Location::default().at(Pos::new(8, 0)));
+    g.state.tick = g.state.rules.hz * g.state.rules.day_seconds / 2;
+    assert_ne!(before, g.light_at(Location::default().at(Pos::new(8, 0))));
+    assert_eq!(ambient, g.light_at(at.at(at.pos.offset(8, 0))));
+}
+
+#[test]
+fn walking_keeps_daylit_trees_and_boulders_at_their_world_positions() {
+    let mut g = game();
+    let at = |x| Location::default().at(Pos::new(x, 0));
+    for (x, id) in [(1, "tree"), (2, "boulder"), (3, "tree"), (4, "iron_ore")] {
+        g.edit(at(x)).tile.object = Some(id.into());
+    }
+    g.drop_at(at(2), g.data.stack("wood", 1));
+    creature(&mut g, "rabbit", 5, 0);
+    let mut view = View::default();
+    let first = view.update(&mut g, "Sol").unwrap();
+    assert!(cell(&first, 2).drop.is_none());
+    assert!(cell(&first, 4).tile.object.is_none());
+    assert_eq!(first.actors.as_ref().unwrap().len(), 1);
+    let mut cells: HashMap<_, _> = first.cells.into_iter().map(|c| (c.pos, c.tile)).collect();
+    for dy in [0, 1, 1, -1, -1] {
+        if dy != 0 {
+            g.act("Sol", Action::Move(0, dy)).unwrap();
+            for _ in 0..4 {
+                g.tick()
+            }
+            let delta = view.update(&mut g, "Sol").unwrap();
+            cells.extend(delta.cells.into_iter().map(|c| (c.pos, c.tile)));
+        }
+        for x in 1..=3 {
+            assert_eq!(cells[&at(x).pos].object, g.tile(at(x)).object, "x={x}");
+        }
+    }
+
+    g.edit(at(1)).tile.object = Some("wall".into());
+    let blocked = view.update(&mut g, "Sol").unwrap();
+    assert!(cell(&blocked, 2).tile.object.is_none());
+    for x in 1..=4 {
+        g.edit(at(x)).tile.object = None;
+    }
+    g.edit(at(6)).tile.object = Some("tree".into());
+    let day = view.update(&mut g, "Sol").unwrap();
+    assert_eq!(cell(&day, 6).tile.object.as_deref(), Some("tree"));
+    g.state.tick = g.state.rules.hz * g.state.rules.day_seconds / 2;
+    let night = view.update(&mut g, "Sol").unwrap();
+    assert!(cell(&night, 6).tile.object.is_none());
+}

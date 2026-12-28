@@ -1,0 +1,18 @@
+{
+  "name": "Explorador",
+  "fps": 40,
+  "zoom": 6,
+  "margin": 2,
+  "port": 42617,
+  "pvp": false,
+  "keys": {
+    "up":"w", "left":"a", "down":"s", "right":"d",
+    "nw":"y", "ne":"u", "sw":"b", "se":"n",
+    "bag":"e", "craft":"c", "use":"f", "drop":"q", "map":"m",
+    "chat":"t", "eat":"r", "pickup":"g", "hit":" ", "place":"v",
+    "zoom_in":"+", "zoom_out":"-", "center":"x", "pause":"Esc",
+    "aim_up":"Up", "aim_down":"Down", "aim_left":"Left", "aim_right":"Right",
+    "slot1":"1","slot2":"2","slot3":"3","slot4":"4","slot5":"5",
+    "slot6":"6","slot7":"7","slot8":"8","slot9":"9"
+  }
+}

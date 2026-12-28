@@ -1,0 +1,11 @@
+{
+ "hz": 20, "speed": 5.0, "day_seconds": 720, "autosave_seconds": 45,
+ "hunger_seconds": 10, "heal_seconds": 5, "starve_damage": 5,
+ "heal_amount": 2, "heal_food": 65, "furnace_seconds": 5,
+ "crop_seconds": 100, "reach": 2.4, "armor_percent": 5,
+ "hand_damage": 3, "hand_cooldown": 0.4,
+ "spawn_seconds": 4, "mob_limit": 14, "detection": 11,
+ "mob_cooldown": 1.4, "projectile_speed": 12,
+ "vision": 56, "threshold": 62,
+ "personal": { "radius": 4.8, "intensity": 0.98, "color": [255,227,192] }
+}
