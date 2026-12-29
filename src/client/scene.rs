@@ -163,16 +163,26 @@ impl Play {
         s.frame.pixel(s.w - 7, 6, WHITE);
         let row = s.h - HUD;
         s.bar(0, row, s.w, HUD, INK);
-        s.text(1, row, &format!("Vida {:3}", status.hp), RED, INK);
-        s.text(11, row, &format!("Comida {:3}", status.food), GOLD, INK);
-        s.text(23, row, &format!("Armadura {}", status.armor), GREEN, INK);
         let time = format!(
-            "Día {}  {:02}:{:02}",
+            "X:{} Y:{}  Día {}  {:02}:{:02}",
+            here.x,
+            here.y,
             status.day,
             status.minute / 60,
             status.minute % 60
         );
-        s.text(s.w - 1 - time.chars().count() as i32, row, &time, TEXT, INK);
+        let time_x = s.w - 1 - time.chars().count() as i32;
+        // Reservar espacio para coordenadas largas en terminales estrechas.
+        if time_x >= 36 {
+            s.text(1, row, &format!("Vida {:3}", status.hp), RED, INK);
+            s.text(11, row, &format!("Comida {:3}", status.food), GOLD, INK);
+            s.text(23, row, &format!("Armadura {}", status.armor), GREEN, INK);
+        } else {
+            s.text(1, row, &format!("V:{}", status.hp), RED, INK);
+            s.text(7, row, &format!("C:{}", status.food), GOLD, INK);
+            s.text(13, row, &format!("A:{}", status.armor), GREEN, INK);
+        }
+        s.text(time_x, row, &time, TEXT, INK);
         let left = (s.w - 54) / 2;
         if left >= 17 {
             for (x, value, color) in [(2, status.hp, RED), (s.w - 14, status.food, GOLD)] {
