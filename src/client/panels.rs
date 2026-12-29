@@ -351,7 +351,8 @@ impl Play {
         s.center(0, "M O C H I L A", GREEN, INK);
         for i in 0..self.inventory_len() {
             let (x, y, h) = layout.slot(i);
-            slot(s, x, y, self.stack(i), self.cursor == i, h);
+            let bg = if i < HOTBAR_SLOTS { HOTBAR } else { PANEL };
+            slot(s, x, y, self.stack(i), self.cursor == i, h, bg);
             if self.carry.is_some_and(|(from, _)| from == i) {
                 s.frame.rect(x, y * 2, SLOT_WIDTH, 1, GREEN)
             }

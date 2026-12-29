@@ -27,6 +27,7 @@ use std::{
 
 const INK: Rgb = [16, 22, 38];
 const PANEL: Rgb = [30, 39, 59];
+const HOTBAR: Rgb = [41, 52, 74];
 const FAINT: Rgb = [157, 178, 188];
 const TEXT: Rgb = [246, 238, 208];
 const GOLD: Rgb = [255, 196, 86];
@@ -35,6 +36,7 @@ const SELECT: Rgb = [51, 82, 92];
 const RED: Rgb = [251, 119, 97];
 const WHITE: Rgb = [255; 3];
 const HUD: i32 = 6;
+const HOTBAR_SLOTS: usize = 9;
 
 #[derive(Serialize, Deserialize)]
 struct Settings {

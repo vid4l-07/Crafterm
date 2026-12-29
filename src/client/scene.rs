@@ -18,8 +18,9 @@ pub(super) fn slot(
     stack: Option<&Stack>,
     selected: bool,
     height: i32,
+    background: Rgb,
 ) {
-    let bg = if selected { SELECT } else { PANEL };
+    let bg = if selected { SELECT } else { background };
     s.bar(x, y, 5, height, bg);
     s.frame.rect(x, y * 2, 5, 1, INK);
     if let Some(item) = stack {
@@ -191,7 +192,7 @@ impl Play {
                     .rect(x, (row + 3) * 2, 12 * i32::from(value) / 100, 2, color)
             }
         }
-        for i in 0..9 {
+        for i in 0..HOTBAR_SLOTS {
             let x = left + i as i32 * 6;
             slot(
                 s,
@@ -200,6 +201,7 @@ impl Play {
                 self.bag.slots[i].as_ref(),
                 status.slot == i,
                 3,
+                PANEL,
             );
             s.text(
                 x,
