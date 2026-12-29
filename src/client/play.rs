@@ -28,6 +28,9 @@ pub(super) struct Play {
     pub map: Vec<(Pos, String)>,
     pub center: Pos,
     pub input: String,
+    pub searching: bool,
+    /// Fila de la lista de fabricación → índice de la receta en el protocolo.
+    pub recipe_ids: Vec<usize>,
     pub log: VecDeque<(String, Instant)>,
     pub view: (i32, i32),
     held: HashMap<KeyCode, (i32, i32)>,
@@ -52,6 +55,8 @@ impl Play {
             map: Vec::new(),
             center: Pos::default(),
             input: String::new(),
+            searching: false,
+            recipe_ids: Vec::new(),
             log: VecDeque::new(),
             view: (0, 0),
             held: HashMap::new(),
@@ -64,7 +69,13 @@ impl Play {
         self.cursor = 0;
         self.carry = None;
         self.held.clear();
+        self.searching = false;
         self.input.clear()
+    }
+    pub(super) fn open_craft(&mut self, data: &Data, recipe: usize) {
+        self.show(Panel::Craft);
+        self.recipe_ids = (0..data.recipes.len()).collect();
+        self.cursor = recipe;
     }
     fn notify(&mut self, s: String) {
         self.log.push_front((s, Instant::now()));
@@ -252,8 +263,7 @@ impl Play {
                 .iter()
                 .position(|r| r.station.as_deref() == obj)
                 .unwrap_or_default();
-            self.show(Panel::Craft);
-            self.cursor = recipe;
+            self.open_craft(data, recipe);
         }
         Ok(())
     }
@@ -270,6 +280,9 @@ impl Play {
                     self.leave = true
                 }
                 return Ok(());
+            }
+            if self.panel == Panel::Craft && self.searching {
+                return self.panel_key(s, c, code);
             }
             if code == KeyCode::Esc
                 || matches!(
@@ -314,7 +327,7 @@ impl Play {
                 self.show(Panel::Bag);
                 self.cursor = slot
             }
-            "craft" => self.show(Panel::Craft),
+            "craft" => self.open_craft(&s.data, 0),
             "map" => {
                 self.center = status.loc.pos;
                 self.link.send(Action::Map(self.center))?;

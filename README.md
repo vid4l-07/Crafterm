@@ -53,7 +53,7 @@ En Kitty puedes mantener pulsadas dos direcciones. En otras terminales el movimi
 
 **Mochila y cofres.** Los primeros nueve huecos son la barra rápida. Usa flechas e Intro o clic izquierdo para elegir origen y destino. H o clic derecho en el origen toma media pila, redondeando hacia arriba. Puedes combinar pilas, intercambiarlas o llevar un casco y una coraza a los dos huecos de equipo. Con un cofre abierto, sus 27 huecos aparecen debajo. Las cifras amarillas de las herramientas indican usos restantes. Q suelta una unidad de tu mochila o equipo.
 
-**Fabricación.** Usa ↑ y ↓, Re Pág y Av Pág o la rueda. Intro fabrica la receta activa. Un clic selecciona una receta y otro sobre la seleccionada la fabrica. F sobre una estación abre el menú cerca de sus recetas. Las estaciones funcionan mientras estén al alcance. Si hay un producto encima, F lo recoge primero.
+**Fabricación.** Pulsa **/** o **Tab**, o haz clic en la barra de búsqueda. Escribe parte del nombre para filtrar las recetas. Por ejemplo, `pico hierro` encuentra el pico de hierro. Esc quita el filtro y otra pulsación cierra el menú. Usa ↑ y ↓, Re Pág y Av Pág o la rueda. Intro fabrica la receta activa. Un clic selecciona una receta y otro sobre la seleccionada la fabrica. F sobre una estación abre el menú cerca de sus recetas. Las estaciones funcionan mientras estén al alcance. Si hay un producto encima, F lo recoge primero.
 
 ## Sobrevivir y construir
 

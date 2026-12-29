@@ -2,8 +2,93 @@ use super::*;
 use scene::{item_info, landscape, slot};
 
 const GRID_TOP: i32 = 3;
+const SEARCH_ROW: i32 = 2;
+const RECIPE_TOP: i32 = SEARCH_ROW + 1;
+const SEARCH_LIMIT: usize = 34;
+const RECIPE_WIDTH: i32 = 58;
+
+fn recipe_rows(s: &Screen) -> std::ops::Range<i32> {
+    RECIPE_TOP..s.h - 7
+}
+
+fn normalize(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .filter(|&ch| ch != '\u{301}' && ch != '\u{308}')
+        .map(|c| match c {
+            'á' => 'a',
+            'é' => 'e',
+            'í' => 'i',
+            'ó' => 'o',
+            'ú' | 'ü' => 'u',
+            _ => c,
+        })
+        .collect()
+}
+
+fn recipe_ids(data: &Data, input: &str) -> Vec<usize> {
+    let query = normalize(input);
+    let words: Vec<_> = query.split_whitespace().collect();
+    if words.is_empty() {
+        return (0..data.recipes.len()).collect();
+    }
+    data.recipes
+        .iter()
+        .enumerate()
+        .filter_map(|(id, recipe)| {
+            let name = normalize(&data.items[&recipe.out.0].name);
+            words.iter().all(|word| name.contains(word)).then_some(id)
+        })
+        .collect()
+}
 
 impl Play {
+    fn craft_key(&mut self, data: &Data, code: KeyCode) -> io::Result<()> {
+        use KeyCode::*;
+        if !self.searching {
+            if matches!(code, Char('/') | Tab) {
+                self.searching = true;
+                return Ok(());
+            }
+            return self.navigate_recipes(code);
+        }
+
+        match code {
+            Esc => {
+                let recipe = self.recipe_ids.get(self.cursor).copied().unwrap_or_default();
+                self.open_craft(data, recipe);
+                return Ok(());
+            }
+            Backspace => {
+                self.input.pop();
+            }
+            Char(ch) if !ch.is_control() && self.input.chars().count() < SEARCH_LIMIT => {
+                self.input.push(ch);
+            }
+            _ => return self.navigate_recipes(code),
+        }
+        self.recipe_ids = recipe_ids(data, &self.input);
+        self.cursor = 0;
+        Ok(())
+    }
+
+    fn navigate_recipes(&mut self, code: KeyCode) -> io::Result<()> {
+        use KeyCode::*;
+        let n = self.recipe_ids.len();
+        if n == 0 {
+            return Ok(());
+        }
+        match code {
+            Up => self.cursor = (self.cursor + n - 1) % n,
+            Down => self.cursor = (self.cursor + 1) % n,
+            PageUp => self.cursor = self.cursor.saturating_sub(8),
+            PageDown => self.cursor = (self.cursor + 8).min(n - 1),
+            Enter => self.link.send(Action::Craft(self.recipe_ids[self.cursor]))?,
+            _ => {}
+        }
+        Ok(())
+    }
+
     fn stack(&self, i: usize) -> Option<&Stack> {
         if i < 29 {
             self.bag.slots.get(i)?.as_ref()
@@ -68,17 +153,7 @@ impl Play {
                 };
                 self.link.send(Action::Map(self.center))?
             }
-            Panel::Craft => {
-                let n = s.data.recipes.len();
-                match code {
-                    Up => self.cursor = (self.cursor + n - 1) % n,
-                    Down => self.cursor = (self.cursor + 1) % n,
-                    PageUp => self.cursor = self.cursor.saturating_sub(8),
-                    PageDown => self.cursor = (self.cursor + 8).min(n - 1),
-                    Enter => self.link.send(Action::Craft(self.cursor))?,
-                    _ => {}
-                }
-            }
+            Panel::Craft => self.craft_key(&s.data, code)?,
             Panel::Bag => {
                 let n = if self.chest.is_some() { 56 } else { 29 };
                 let i = self.cursor;
@@ -120,15 +195,23 @@ impl Play {
             }
         }
         if self.panel == Panel::Craft {
-            let n = s.data.recipes.len();
+            let left = (s.w - RECIPE_WIDTH) / 2;
+            if matches!(m.kind, MouseEventKind::Down(_)) && !(left..left + RECIPE_WIDTH).contains(&x) {
+                return Ok(());
+            }
+            let n = self.recipe_ids.len();
             match m.kind {
+                MouseEventKind::Down(MouseButton::Left) if y == SEARCH_ROW => {
+                    self.searching = true;
+                }
+                _ if n == 0 => {}
                 MouseEventKind::ScrollUp => self.cursor = self.cursor.saturating_sub(1),
                 MouseEventKind::ScrollDown => self.cursor = (self.cursor + 1).min(n - 1),
-                MouseEventKind::Down(MouseButton::Left) if (3..s.h - 7).contains(&y) => {
-                    let i = self.scroll(s) + (y - 3) as usize;
+                MouseEventKind::Down(MouseButton::Left) if recipe_rows(s).contains(&y) => {
+                    let i = self.scroll(s) + (y - RECIPE_TOP) as usize;
                     if i < n {
                         if self.cursor == i {
-                            self.link.send(Action::Craft(i))?
+                            self.link.send(Action::Craft(self.recipe_ids[i]))?
                         }
                         self.cursor = i
                     }
@@ -146,7 +229,8 @@ impl Play {
         }
     }
     fn scroll(&self, s: &Screen) -> usize {
-        self.cursor.saturating_sub((s.h - 11) as usize)
+        self.cursor
+            .saturating_sub(recipe_rows(s).len().saturating_sub(1))
     }
     pub fn overlay(&self, s: &mut Screen, c: &Settings) {
         let mid = s.h / 2;
@@ -308,17 +392,47 @@ impl Play {
     fn recipes(&self, s: &mut Screen) {
         s.frame.clear(INK);
         s.center(0, "F A B R I C A C I Ó N", GREEN, INK);
-        let left = (s.w - 58) / 2;
+        let left = (s.w - RECIPE_WIDTH) / 2;
         let p = self.status.as_ref().unwrap();
-        for (i, r) in s
-            .data
-            .recipes
+        let search = if self.searching {
+            format!("Buscar: {}_", self.input)
+        } else {
+            "/ o Tab · Buscar por nombre".into()
+        };
+        s.bar(left, SEARCH_ROW, RECIPE_WIDTH, 1, PANEL);
+        s.text(left + 1, SEARCH_ROW, &search, GOLD, PANEL);
+        let count = format!("{} / {}", self.recipe_ids.len(), s.data.recipes.len());
+        s.text(
+            left + RECIPE_WIDTH - 1 - count.len() as i32,
+            SEARCH_ROW,
+            &count,
+            TEXT,
+            PANEL,
+        );
+        let hint = if self.searching {
+            "↑ ↓ Elegir · Intro Fabricar · Esc Quitar filtro"
+        } else {
+            "↑ ↓ Elegir · Intro Fabricar · Esc Cerrar"
+        };
+        s.center(s.h - 1, hint, FAINT, INK);
+        if self.recipe_ids.is_empty() {
+            s.center(
+                s.h / 2,
+                "Sin resultados · Retroceso para corregir",
+                FAINT,
+                INK,
+            );
+            return;
+        }
+        for (i, &id) in self
+            .recipe_ids
             .iter()
             .enumerate()
             .skip(self.scroll(s))
-            .take((s.h - 10) as usize)
+            .take(recipe_rows(s).len())
         {
-            let y = 3 + (i - self.scroll(s)) as i32;
+            let r = &s.data.recipes[id];
+            let y = RECIPE_TOP + (i - self.scroll(s)) as i32;
             let station = r
                 .station
                 .as_ref()
@@ -326,7 +440,7 @@ impl Play {
             let ok = r.cost.iter().all(|(id, k)| self.bag.count(id) >= *k)
                 && r.station.as_ref().is_none_or(|id| p.stations.contains(id));
             let bg = if self.cursor == i { SELECT } else { INK };
-            s.frame.rect(left, y * 2, 58, 2, bg);
+            s.frame.rect(left, y * 2, RECIPE_WIDTH, 2, bg);
             let name = &s.data.items[&r.out.0].name;
             s.frame.text(
                 left + 1,
@@ -338,7 +452,7 @@ impl Play {
             s.frame
                 .text(left + 37, y, station, if ok { GREEN } else { FAINT }, bg)
         }
-        let r = &s.data.recipes[self.cursor];
+        let r = &s.data.recipes[self.recipe_ids[self.cursor]];
         let ingredients = r
             .cost
             .iter()
@@ -347,16 +461,10 @@ impl Play {
             .join("  ");
         let name = s.data.items[&r.out.0].name.clone();
         let id = r.out.0.clone();
-        s.bar(left, s.h - 6, 58, 4, PANEL);
+        s.bar(left, s.h - 6, RECIPE_WIDTH, 4, PANEL);
         s.sprite(&id, left, (s.h - 6) * 2, 8, WHITE);
         s.text(left + 10, s.h - 5, &name, GOLD, PANEL);
         s.text(left + 10, s.h - 4, &ingredients, TEXT, PANEL);
-        s.center(
-            s.h - 1,
-            "↑ ↓ Elegir · Intro Fabricar · Esc Cerrar",
-            FAINT,
-            INK,
-        )
     }
 }
 fn grid(i: usize) -> (i32, i32) {
@@ -368,4 +476,28 @@ fn index(row: i32, col: i32) -> Option<usize> {
         return None;
     }
     Some((row * 9 + col - if row >= 4 { 7 } else { 0 }) as usize)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_keeps_catalog_indices_for_crafting() {
+        let data = Data::load().unwrap();
+        let results = recipe_ids(&data, "  HIERRO  pico ");
+        assert_eq!(results.len(), 1);
+        assert_eq!(data.recipes[results[0]].out.0, "iron_pick");
+        assert!(recipe_ids(&data, "pico inexistente").is_empty());
+        assert_eq!(
+            recipe_ids(&data, "  "),
+            (0..data.recipes.len()).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn search_accepts_accented_and_unaccented_names() {
+        assert_eq!(normalize("CARBÓN"), normalize("carbon"));
+        assert_eq!(normalize("Carbo\u{301}n"), normalize("carbón"));
+    }
 }
