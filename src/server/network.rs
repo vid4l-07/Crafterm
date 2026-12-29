@@ -24,7 +24,8 @@ const MAP_INTERVAL: Duration = Duration::from_millis(100);
 pub struct Options {
     pub addr: String,
     pub name: String,
-    pub path: PathBuf,
+    /// Sin ruta, el mundo existe únicamente en memoria.
+    pub path: Option<PathBuf>,
     pub seed: u64,
     pub pvp: bool,
     pub password: String,
@@ -39,26 +40,29 @@ pub struct Server {
     peers: Vec<Peer>,
     // El archivo de partida se reemplaza en cada guardado. Bloquear un
     // archivo contiguo mantiene la exclusión incluso después del rename.
-    _lock: File,
+    _lock: Option<File>,
 }
 
 impl Server {
     pub fn bind(options: Options) -> io::Result<Self> {
-        if let Some(dir) = options.path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        let lock = File::options()
-            .create(true)
-            .write(true)
-            .truncate(false)
-            .open(options.path.with_extension("lock"))?;
-        lock.try_lock()
-            .map_err(|e| io::Error::other(format!("No se puede bloquear el mundo: {e}")))?;
-        let exists = options.path.try_exists()?;
-        let state = if exists {
-            Save::load(&options.path)?
+        let (state, lock, create) = if let Some(path) = &options.path {
+            if let Some(dir) = path.parent() {
+                fs::create_dir_all(dir)?;
+            }
+            let file = File::options()
+                .create(true)
+                .write(true)
+                .truncate(false)
+                .open(path.with_extension("lock"))?;
+            file.try_lock()
+                .map_err(|e| io::Error::other(format!("No se puede bloquear el mundo: {e}")))?;
+            if path.try_exists()? {
+                (Save::load(path)?, Some(file), false)
+            } else {
+                (Save::new(options.seed), Some(file), true)
+            }
         } else {
-            Save::new(options.seed)
+            (Save::new(options.seed), None, false)
         };
         let game = Game::new(state, options.pvp).map_err(io::Error::other)?;
         let listener = TcpListener::bind(&options.addr)?;
@@ -77,17 +81,25 @@ impl Server {
         } else {
             None
         };
-        if !exists {
-            game.state.store(&options.path)?;
-        }
-        Ok(Self {
+        let server = Self {
             options,
             game,
             listener,
             discovery,
             peers: Vec::new(),
             _lock: lock,
-        })
+        };
+        if create {
+            server.save()?;
+        }
+        Ok(server)
+    }
+
+    fn save(&self) -> io::Result<()> {
+        if let Some(path) = &self.options.path {
+            self.game.state.store(path)?;
+        }
+        Ok(())
     }
 
     pub fn addr(&self) -> io::Result<SocketAddr> {
@@ -96,7 +108,7 @@ impl Server {
 
     pub fn run(mut self, stop: Arc<AtomicBool>) -> io::Result<()> {
         let result = self.run_loop(&stop);
-        self.game.state.store(&self.options.path)?;
+        self.save()?;
         result
     }
 
@@ -109,8 +121,8 @@ impl Server {
             self.discover()?;
             self.accept()?;
             self.step();
-            if last_save.elapsed() >= autosave {
-                self.game.state.store(&self.options.path)?;
+            if self.options.path.is_some() && last_save.elapsed() >= autosave {
+                self.save()?;
                 last_save = Instant::now();
             }
             // Evitar una ráfaga de actualizaciones tras un guardado lento.

@@ -32,6 +32,8 @@ Para seguir una acción concreta empieza por [Play::key](src/client/play.rs), ab
 
 `main` registra SIGINT, SIGTERM y SIGHUP en una bandera atómica. Con `--server` crea un servidor independiente. Sin argumentos carga los ajustes, entra en la pantalla alternativa y abre el menú. Crear o cargar construye `Options`, obtiene el bloqueo del mundo y abre el servidor. El modo individual usa `127.0.0.1:0`, que deja al sistema elegir un puerto. Alojar escucha en todas las interfaces IPv4. En ambos casos `Link::start` conserva el hilo del servidor y conecta el cliente por loopback. `Link::join` permite conectarse directamente a otro equipo.
 
+`--demo` entra directamente en `Play` con los ajustes integrados y `Link::demo`. Usa el mismo servidor individual en loopback con una semilla nueva y `Options::path = None`. Sin ruta, el servidor omite la creación del directorio y del bloqueo, la carga, el guardado inicial, los autoguardados y el guardado final. Al salir de la partida el cliente cierra el hilo y termina el proceso.
+
 ### Servidor
 
 Un solo hilo escribe `Game`. El servidor usa sockets no bloqueantes y un plazo periódico calculado con `Instant`. Cada paso de `Server::run_loop` hace lo siguiente.
@@ -80,7 +82,7 @@ El JSON de formato 1 contiene `format`, `seed`, `tick`, `skipped_ticks`, `genera
 
 La sesión, las conexiones, el chat, los proyectiles y una extracción sin terminar son transitorios. Los encuentros a más de 40 casillas de todos los jugadores activos pueden desaparecer en el siguiente ciclo de aparición. Los objetos que soltaron permanecen.
 
-`Server::bind` mantiene un bloqueo de archivo separado durante la sesión. `Save::store` escribe un temporal en el mismo directorio, vacía el buffer, sincroniza el archivo, lo renombra y sincroniza el directorio. Se rechazan versiones incompatibles y referencias desconocidas al catálogo. Antes de retirar IDs o cambiar el esquema conserva copias y añade una migración explícita. Los mundos guardan parámetros, pero usan los algoritmos y el catálogo del ejecutable actual.
+En mundos persistentes, `Server::bind` mantiene un bloqueo de archivo separado durante la sesión. `Save::store` escribe un temporal en el mismo directorio, vacía el buffer, sincroniza el archivo, lo renombra y sincroniza el directorio. Se rechazan versiones incompatibles y referencias desconocidas al catálogo. Antes de retirar IDs o cambiar el esquema conserva copias y añade una migración explícita. Los mundos guardan parámetros, pero usan los algoritmos y el catálogo del ejecutable actual.
 
 ## Simulación
 

@@ -38,7 +38,7 @@ fn options(dir: &std::path::Path, lan: bool) -> Options {
     Options {
         addr: "127.0.0.1:0".into(),
         name: "Prueba".into(),
-        path: dir.join("world.json"),
+        path: Some(dir.join("world.json")),
         seed: 77,
         pvp: false,
         password: "local".into(),
@@ -85,7 +85,7 @@ impl Running {
             });
             state.players.insert(name.to_owned(), player);
         }
-        state.store(&settings.path).unwrap();
+        state.store(settings.path.as_ref().unwrap()).unwrap();
         let server = Server::bind(settings).unwrap();
         assert!(Server::bind(options(&dir.0, lan)).is_err());
         let addr = server.addr().unwrap();

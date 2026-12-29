@@ -29,6 +29,18 @@ pub(super) struct Link {
     host: Option<Host>,
 }
 impl Link {
+    pub fn demo(name: &str) -> io::Result<Self> {
+        let opts = Options {
+            name: "Demo".into(),
+            addr: "127.0.0.1:0".into(),
+            path: None,
+            seed: crate::seed(),
+            password: String::new(),
+            pvp: false,
+            lan: false,
+        };
+        Self::start(opts, name)
+    }
     pub fn start(opts: Options, name: &str) -> io::Result<Self> {
         let password = opts.password.clone();
         let server = Server::bind(opts)?;

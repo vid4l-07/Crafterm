@@ -49,8 +49,12 @@ struct Settings {
     keys: BTreeMap<String, String>,
 }
 impl Settings {
+    fn defaults() -> io::Result<Self> {
+        let settings = serde_json::from_str(include_str!("../../assets/settings.json"))?;
+        Ok(settings)
+    }
     fn load() -> io::Result<Self> {
-        let mut defaults: Self = serde_json::from_str(include_str!("../../assets/settings.json"))?;
+        let mut defaults = Self::defaults()?;
         let mut user: Self = match fs::read("settings.json") {
             Ok(bytes) => serde_json::from_slice(&bytes)?,
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -116,8 +120,12 @@ impl Screen {
     }
 }
 
-pub fn run(stop: Arc<AtomicBool>) -> io::Result<()> {
-    let mut settings = Settings::load()?;
+pub fn run(stop: Arc<AtomicBool>, demo: bool) -> io::Result<()> {
+    let mut settings = if demo {
+        Settings::defaults()?
+    } else {
+        Settings::load()?
+    };
     let mut screen = Screen {
         w: 0,
         h: 0,
@@ -127,7 +135,11 @@ pub fn run(stop: Arc<AtomicBool>) -> io::Result<()> {
     };
     let mut term = Terminal::enter()?;
     let mut menu = Menu::new();
-    let mut play: Option<Play> = None;
+    let mut play = if demo {
+        Some(Play::new(Link::demo(&settings.name)?, true))
+    } else {
+        None
+    };
     let mut quitting = false;
     while !quitting && !stop.load(Ordering::Relaxed) {
         let start = Instant::now();
@@ -159,6 +171,9 @@ pub fn run(stop: Arc<AtomicBool>) -> io::Result<()> {
             let result = game.frame(&mut screen, &mut settings, events);
             if game.leave || result.is_err() {
                 let close = play.take().unwrap().link.close();
+                if demo {
+                    return close.and(result);
+                }
                 menu = Menu::new();
                 if let Err(e) = close.and(result) {
                     menu.message = e.to_string()
@@ -167,7 +182,7 @@ pub fn run(stop: Arc<AtomicBool>) -> io::Result<()> {
             }
         } else if !small {
             if let Some(link) = menu.frame(&mut screen, &mut settings, events)? {
-                play = Some(Play::new(link));
+                play = Some(Play::new(link, false));
             }
             quitting |= menu.quit;
         }
@@ -181,7 +196,9 @@ pub fn run(stop: Arc<AtomicBool>) -> io::Result<()> {
     }
     if let Some(game) = play {
         game.link.close()?;
-        settings.save()?
+        if !demo {
+            settings.save()?
+        }
     }
     Ok(())
 }
@@ -191,8 +208,7 @@ mod tests {
     use super::*;
     #[test]
     fn zoom_accepts_plus_and_equals_without_overriding_custom_keys() {
-        let mut settings: Settings =
-            serde_json::from_str(include_str!("../../assets/settings.json")).unwrap();
+        let mut settings = Settings::defaults().unwrap();
         assert_eq!(settings.action(KeyCode::Char('+')), "zoom_in");
         assert_eq!(settings.action(KeyCode::Char('=')), "zoom_in");
         assert_eq!(settings.action(KeyCode::Char('-')), "zoom_out");

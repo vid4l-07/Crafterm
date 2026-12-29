@@ -15,6 +15,7 @@ pub(super) enum Panel {
 pub(super) struct Play {
     pub link: Link,
     pub leave: bool,
+    pub demo: bool,
     pub camera: Camera,
     pub status: Option<Status>,
     pub bag: Inventory,
@@ -38,10 +39,11 @@ pub(super) struct Play {
     kitty_keyboard: bool,
 }
 impl Play {
-    pub fn new(link: Link) -> Self {
+    pub fn new(link: Link, demo: bool) -> Self {
         Self {
             link,
             leave: false,
+            demo,
             camera: Camera::default(),
             status: None,
             bag: Inventory::default(),

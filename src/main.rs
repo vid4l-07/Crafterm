@@ -31,7 +31,8 @@ fn main() -> io::Result<()> {
     }
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
-        None => client::run(stop),
+        None => client::run(stop, false),
+        Some("--demo") if args.next().is_none() => client::run(stop, true),
         Some("--server") => {
             let name = args
                 .next()
@@ -39,7 +40,7 @@ fn main() -> io::Result<()> {
                 .ok_or_else(|| io::Error::other("Indica un nombre de mundo válido"))?;
             let mut opts = Options {
                 name: name.clone(),
-                path: path(&name),
+                path: Some(path(&name)),
                 addr: format!("0.0.0.0:{DEFAULT_PORT}"),
                 password: std::env::var("LUMBRE_PASSWORD").unwrap_or_default(),
                 pvp: false,
@@ -72,7 +73,9 @@ fn main() -> io::Result<()> {
         }
         Some("--help" | "-h") => {
             println!(
-                "ai_game [--server MUNDO [--bind IP:PUERTO] [--seed N] [--pvp]]\nLa contraseña opcional del servidor se lee de LUMBRE_PASSWORD."
+                "ai_game [--demo | --server MUNDO [--bind IP:PUERTO] [--seed N] [--pvp]]\n\
+                 --demo inicia una partida individual sin guardar. Pulsa Esc y luego Q para salir.\n\
+                 La contraseña opcional del servidor se lee de LUMBRE_PASSWORD."
             );
             Ok(())
         }

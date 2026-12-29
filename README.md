@@ -19,6 +19,16 @@ cargo build --release --workspace
 
 También puedes utilizar `cargo run --release`. El binario lleva dentro el catálogo y los sprites. Los ajustes y las partidas se leen y escriben **en el directorio desde el que lo ejecutas**. Si cambias de directorio, verás otra lista de mundos.
 
+## Demo sin guardado
+
+Después de compilar en modo `release`, puedes entrar directamente en un mundo nuevo desde la raíz del proyecto.
+
+```sh
+./game --demo
+```
+
+`game` es un enlace a `target/release/ai_game`. También puedes usar `cargo run --release -- --demo`. Cada ejecución genera otra semilla y usa los controles predeterminados. La partida solo existe en memoria. La demo no lee ni escribe mundos ni ajustes. Pulsa **Esc** y luego **Q** para cerrar el programa y descartar el progreso.
+
 ## Primera partida
 
 1. Elige **Un jugador → Crear mundo**. Escribe el nombre y pulsa Intro. Se admiten letras, números, guion y guion bajo, hasta 32 bytes. Pulsa ↓ para dejar la semilla aleatoria, o Intro para escribir una semilla decimal entera sin signo de 64 bits. Confirma **Crear y jugar**.

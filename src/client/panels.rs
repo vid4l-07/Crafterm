@@ -247,12 +247,12 @@ impl Play {
                     s.center(mid + 2, "Intro · Reaparecer     Esc · Salir", GOLD, INK)
                 } else {
                     s.center(mid - 4, "L U M B R E", GOLD, INK);
-                    s.center(
-                        mid - 2,
-                        "Intro · Continuar    Q · Volver al menú",
-                        TEXT,
-                        INK,
-                    );
+                    let exit = if self.demo {
+                        "Intro · Continuar    Q · Salir"
+                    } else {
+                        "Intro · Continuar    Q · Volver al menú"
+                    };
+                    s.center(mid - 2, exit, TEXT, INK);
                     let keys = |id: &str| c.keys[id].as_str();
                     s.center(
                         mid,
@@ -272,7 +272,12 @@ impl Play {
                         FAINT,
                         INK,
                     );
-                    s.center(mid + 3, "En LAN el mundo sigue en marcha", FAINT, INK)
+                    let note = if self.demo {
+                        "Demo · El progreso se pierde al salir"
+                    } else {
+                        "En LAN el mundo sigue en marcha"
+                    };
+                    s.center(mid + 3, note, FAINT, INK)
                 }
             }
             Panel::Chat => {

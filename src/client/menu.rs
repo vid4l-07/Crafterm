@@ -171,7 +171,7 @@ impl Menu {
         };
         let opts = Options {
             name: self.world.clone(),
-            path: crate::path(&self.world),
+            path: Some(crate::path(&self.world)),
             addr,
             seed: self.seed.parse().unwrap_or_else(|_| crate::seed()),
             password: if self.hosting {
