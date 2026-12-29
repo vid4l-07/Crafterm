@@ -15,7 +15,7 @@
   "floor": {"name": "Tablones", "seconds": 0.7, "tool": "shovel", "drops": [["floor", 1]]},
   "door": {"structure": true, "name": "Puerta", "solid": true, "opaque": true, "seconds": 1.1, "tool": "axe", "drops": [["door", 1]]},
   "open_door": {"structure": true, "name": "Puerta abierta", "seconds": 1.1, "tool": "axe", "drops": [["door", 1]]},
-  "torch": {"structure": true, "name": "Antorcha", "seconds": 0.25, "drops": [["torch", 1]], "light": {"radius": 7.5, "intensity": 1.4, "color": [255, 187, 94]}},
+  "torch": {"structure": true, "grants_vision": true, "name": "Antorcha", "seconds": 0.25, "drops": [["torch", 1]], "light": {"radius": 7.5, "intensity": 1.4, "color": [255, 187, 94]}},
   "chest": {"structure": true, "name": "Cofre", "solid": true, "seconds": 1.1, "tool": "axe", "drops": [["chest", 1]]},
   "bench": {"structure": true, "name": "Mesa de trabajo", "solid": true, "seconds": 1.1, "tool": "axe", "drops": [["bench", 1]]},
   "furnace": {"structure": true, "name": "Horno", "solid": true, "opaque": true, "seconds": 1.6, "tool": "pick", "tier": 1, "drops": [["furnace", 1]]},

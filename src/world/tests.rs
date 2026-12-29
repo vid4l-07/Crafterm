@@ -180,6 +180,7 @@ fn lights_fade_mix_and_cast_shadows_independently_of_the_viewer() {
         radius: 5.0,
         intensity: 1.0,
         color: [255, 0, 0],
+        grants_vision: false,
     };
     let blue = Light {
         color: [0, 0, 128],
@@ -189,7 +190,7 @@ fn lights_fade_mix_and_cast_shadows_independently_of_the_viewer() {
     let field = lighting(Pos::new(2, 0), 5, ambient, &[source, blue], |p| {
         p == Pos::new(-1, 0)
     });
-    let sample = |x| field[&Pos::new(x, 0)];
+    let sample = |x| field[&Pos::new(x, 0)].color;
     assert_eq!(sample(0), [255, 16, 144]);
     assert_eq!(sample(-2), ambient);
     assert_eq!(sample(-1), sample(1));
@@ -198,7 +199,7 @@ fn lights_fade_mix_and_cast_shadows_independently_of_the_viewer() {
     }
     assert_eq!(sample(5), ambient);
     let outside = lighting(Pos::new(3, 0), 1, ambient, &[source], |_| false);
-    assert_eq!(outside[&Pos::new(3, 0)][0], sample(3)[0]);
+    assert_eq!(outside[&Pos::new(3, 0)].color[0], sample(3)[0]);
     assert_eq!(daylight(0.0), daylight(1.0));
     assert!(daylight(0.25)[0] > daylight(0.0)[0]);
     assert_eq!(daylight(0.5), [255; 3]);

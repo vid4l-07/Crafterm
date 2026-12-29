@@ -7,6 +7,14 @@ pub struct Light {
     pub radius: f32,
     pub intensity: f32,
     pub color: Rgb,
+    pub grants_vision: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LitCell {
+    pub color: Rgb,
+    /// Una fuente con visión alcanza la casilla sin obstáculos.
+    pub in_sight: bool,
 }
 
 /// Recorrido de la rejilla desde el centro de una casilla al de otra.
@@ -55,19 +63,26 @@ pub fn lighting(
     ambient: Rgb,
     lights: &[Light],
     mut opaque: impl FnMut(Pos) -> bool,
-) -> HashMap<Pos, Rgb> {
+) -> HashMap<Pos, LitCell> {
     let mut field = HashMap::with_capacity((2 * radius + 1).pow(2) as usize);
     let min = center.offset(-radius, -radius);
     let max = center.offset(radius, radius);
     for y in min.y..=max.y {
         for x in min.x..=max.x {
-            field.insert(Pos::new(x, y), ambient);
+            field.insert(
+                Pos::new(x, y),
+                LitCell {
+                    color: ambient,
+                    in_sight: false,
+                },
+            );
         }
     }
-    if ambient == [255; 3] {
-        return field;
-    }
     for source in lights {
+        // A pleno sol seguimos trazando los rayos que aportan visión.
+        if ambient == [255; 3] && !source.grants_vision {
+            continue;
+        }
         if source.radius <= 0.0 || source.intensity <= 0.0 {
             continue;
         }
@@ -82,10 +97,11 @@ pub fn lighting(
                     continue;
                 }
                 let intensity = (1.0 - t * t * (3.0 - 2.0 * t)) * source.intensity;
-                if let Some(rgb) = field.get_mut(&p) {
-                    for (channel, power) in rgb.iter_mut().zip(source.color) {
+                if let Some(cell) = field.get_mut(&p) {
+                    for (channel, power) in cell.color.iter_mut().zip(source.color) {
                         let amount = (f32::from(power) * intensity).round() as u8;
                         *channel = channel.saturating_add(amount);
+                        cell.in_sight |= source.grants_vision && amount > 0;
                     }
                 }
             }

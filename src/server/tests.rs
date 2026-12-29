@@ -41,15 +41,9 @@ fn masked_terrain_deltas_and_torch_behind_wall() {
 
     g.edit(at(1)).tile.object = Some("wall".into());
     g.edit(at(4)).tile.object = Some("torch".into());
-    let occluded = view.update(&mut g, "Sol").unwrap();
-    assert!(cell(&occluded, 5).light[0] > 180);
-    assert!(cell(&occluded, 5).drop.is_none());
-    assert!(cell(&occluded, 6).tile.object.is_none());
-    assert!(!g.player("Sol").explored.contains_key(&at(5)));
-    assert!(occluded.actors.is_none());
-
-    g.edit(at(1)).tile.object = None;
     let lit = view.update(&mut g, "Sol").unwrap();
+    assert!(cell(&lit, 5).light[0] > 180);
+    assert!(g.player("Sol").explored.contains_key(&at(5)));
     assert_eq!(cell(&lit, 6).tile.object.as_deref(), Some("iron_ore"));
     assert_eq!(cell(&lit, 5).drop.as_deref(), Some("wood"));
     assert_eq!(lit.actors.unwrap().len(), 2);
@@ -58,6 +52,47 @@ fn masked_terrain_deltas_and_torch_behind_wall() {
     let again = view.update(&mut g, "Sol").unwrap();
     assert!(cell(&again, 6).tile.object.is_none() && cell(&again, 6).known);
     assert_eq!(again.actors.unwrap().len(), 1);
+}
+
+#[test]
+fn torch_vision_respects_its_own_walls_even_in_daylight() {
+    let mut g = game();
+    let at = |x| Location::default().at(Pos::new(x, 0));
+    g.edit(at(1)).tile.object = Some("wall".into());
+    g.edit(at(4)).tile.object = Some("torch".into());
+    g.edit(at(5)).tile.object = Some("wall".into());
+    creature(&mut g, "zombie", 6, 0);
+    let mut view = View::default();
+    let blocked = view.update(&mut g, "Sol").unwrap();
+    assert_eq!(blocked.actors.unwrap().len(), 1);
+    assert!(!g.player("Sol").explored.contains_key(&at(6)));
+
+    g.edit(at(5)).tile.object = None;
+    let revealed = view.update(&mut g, "Sol").unwrap();
+    assert_eq!(revealed.actors.unwrap().len(), 2);
+    assert!(g.player("Sol").explored.contains_key(&at(6)));
+
+    g.edit(at(4)).tile.object = Some("fire".into());
+    let hidden = view.update(&mut g, "Sol").unwrap();
+    assert_eq!(hidden.actors.unwrap().len(), 1);
+}
+
+#[test]
+fn placing_a_torch_preserves_the_saved_personal_light_format() {
+    let mut g = game();
+    g.player_mut("Sol").bag.slots[0] = Some(g.data.stack("torch", 1));
+    let pos = Pos::new(1, 0);
+    g.act("Sol", Action::Place(pos)).unwrap();
+    let saved = serde_json::to_string(&g.state).unwrap();
+    assert!(!saved.contains("grants_vision"));
+    let mut restored = Game::new(serde_json::from_str(&saved).unwrap(), false).unwrap();
+    restored.join("Sol").unwrap();
+    let wall = Location::default().at(Pos::new(0, 1));
+    restored.edit(wall).tile.object = Some("wall".into());
+    creature(&mut restored, "zombie", 1, 2);
+    let u = View::default().update(&mut restored, "Sol").unwrap();
+    assert_eq!(cell(&u, 1).tile.object.as_deref(), Some("torch"));
+    assert_eq!(u.actors.unwrap().len(), 2);
 }
 
 #[test]

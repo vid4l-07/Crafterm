@@ -67,6 +67,8 @@ pub struct Block {
     /// El valor cero indica un bloque permanente.
     pub seconds: f32,
     pub drops: Vec<(String, u16)>,
+    /// Permite observar desde el bloque las casillas alcanzadas por su luz.
+    pub grants_vision: bool,
     pub light: Option<Glow>,
 }
 

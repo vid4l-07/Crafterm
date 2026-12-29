@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use cave::Cave;
 pub use config::{Biome, WorldConfig};
-pub use light::{Light, daylight, lighting, visible};
+pub use light::{Light, LitCell, daylight, lighting, visible};
 
 pub struct World {
     seed: u64,

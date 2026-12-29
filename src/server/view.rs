@@ -2,7 +2,7 @@
 //! no basta con esconder los sprites en el cliente.
 use super::*;
 use std::collections::HashSet;
-use world::Light;
+use world::{Light, LitCell};
 
 #[derive(Default)]
 pub(super) struct View {
@@ -35,29 +35,31 @@ impl Game {
     }
     fn sources(&self, loc: Location, radius: i32) -> Vec<Light> {
         let mut lights = Vec::new();
-        let mut add = |at: Location, g: &Glow| {
+        let mut add = |at: Location, g: &Glow, grants_vision: bool| {
             if loc.near(at, radius as f32 * 1.42 + g.radius) {
                 lights.push(Light {
                     pos: at.pos,
                     radius: g.radius,
                     color: g.color,
                     intensity: g.intensity,
+                    grants_vision,
                 })
             }
         };
         for (_, p) in self.active() {
-            add(p.loc, &self.state.rules.personal)
+            add(p.loc, &self.state.rules.personal, false)
         }
         for (&at, c) in &self.state.changes {
             if let Some(id) = &c.tile.object
-                && let Some(g) = &self.data.blocks[id].light
+                && let Some(block) = self.data.blocks.get(id)
+                && let Some(g) = &block.light
             {
-                add(at, g)
+                add(at, g, block.grants_vision)
             }
         }
         lights
     }
-    fn lights(&mut self, l: Location, r: i32, ambient: Rgb) -> HashMap<Pos, Rgb> {
+    fn lights(&mut self, l: Location, r: i32, ambient: Rgb) -> HashMap<Pos, LitCell> {
         let sources = self.sources(l, r);
         world::lighting(l.pos, r, ambient, &sources, |p| {
             let id = self.tile(l.at(p)).object.clone();
@@ -65,7 +67,7 @@ impl Game {
         })
     }
     pub(super) fn light_at(&mut self, l: Location) -> Rgb {
-        self.lights(l, 0, self.ambient(l.zone))[&l.pos]
+        self.lights(l, 0, self.ambient(l.zone))[&l.pos].color
     }
 }
 
@@ -123,10 +125,12 @@ impl View {
             for i in lo.x..=hi.x {
                 let pos = Pos::new(i, j);
                 let at = loc.at(pos);
-                let light = field[&pos];
+                let sample = field[&pos];
+                let light = sample.color;
                 let mut tile = g.tile(at).clone();
                 let lit = light.iter().any(|&v| v >= g.state.rules.threshold);
-                let show = lit && world::visible(loc.pos, pos, |p| opaque.contains(&p));
+                let show = lit
+                    && (sample.in_sight || world::visible(loc.pos, pos, |p| opaque.contains(&p)));
                 let block = tile.object.as_ref().map(|id| &g.data.blocks[id]);
                 let structure = block.is_some_and(|b| b.structure);
                 let mut drop = None;
@@ -157,7 +161,7 @@ impl View {
                     && world::visible(loc.pos, pos, |p| structures.contains(&p)))
                 {
                     // En vista cenital el paisaje iluminado se distingue sobre
-                    // otros árboles y rocas. Entidades y botín exigen visión directa.
+                    // otros árboles y rocas. Esta excepción solo afecta al paisaje.
                     // Las vetas de una cueva son indistinguibles de la roca desnuda.
                     tile.object = match tile.object.as_deref() {
                         Some("wall" | "door") => Some("wall".into()),

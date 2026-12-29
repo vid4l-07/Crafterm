@@ -64,7 +64,7 @@ En Kitty puedes mantener pulsadas dos direcciones. En otras terminales el movimi
 - **Dormir.** Apunta a una cama y pulsa F o haz clic derecho. Siempre fija tu punto de reaparición. En la superficie, desde las 18:00 hasta antes de las 06:00, también saltas a las 08:00 de la mañana. El salto de hora mantiene los plazos del hambre, los cultivos, los hornos y el combate.
 - En multijugador tienen que acostarse todos los jugadores vivos y conectados que estén en la superficie. Puedes levantarte moviéndote o usando de nuevo la cama. Si recibes daño o pierdes el acceso a la cama, se cancela tu descanso. En las mazmorras la cama solo fija la reaparición.
 - Al morir, todo el equipo e inventario queda en el lugar de la muerte. Vuelve y pasa por encima de los objetos o usa F. Otro jugador también puede recogerlos.
-- Las antorchas y hogueras iluminan incluso lejos del jugador. La silueta de una cueva permanece visible en la penumbra. Recuerdas el aspecto de las construcciones que colocaste o viste, incluso al doblar una esquina. Necesitas visión directa para interactuar con ellas. Las criaturas y el botín quedan ocultos tras las paredes y en la oscuridad. El mapa recuerda el terreno que alcanzaste a ver.
+- Las antorchas amplían tu campo de visión. Puedes ver enemigos, árboles y botín en las casillas que iluminan, aunque una pared te tape la vista. Los muros y otros obstáculos opacos bloquean la visión desde la antorcha. La silueta de una cueva permanece visible en la penumbra. Recuerdas el aspecto de las construcciones que colocaste o viste, incluso al doblar una esquina. Necesitas visión directa para interactuar con ellas. El mapa recuerda el terreno que alcanzaste a ver.
 
 ## Guardado y carga
 
