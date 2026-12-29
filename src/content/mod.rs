@@ -3,6 +3,7 @@
 
 mod inventory;
 
+use crate::shared::{Tile, Zone};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -58,8 +59,8 @@ pub struct Block {
     pub name: String,
     pub solid: bool,
     pub opaque: bool,
-    /// Elementos de superficie visibles por encima de otros del mismo tipo.
-    pub scenery: bool,
+    /// Las vetas forman parte de la pared en cuevas y son rocas sueltas en superficie.
+    pub opaque_in_caves: bool,
     /// Construcción fija cuyo aspecto puede recordar cada jugador.
     pub structure: bool,
     pub tool: String,
@@ -116,6 +117,13 @@ impl Data {
         };
         data.validate()?;
         Ok(data)
+    }
+
+    pub fn blocks_sight(&self, tile: &Tile, zone: Zone) -> bool {
+        tile.object
+            .as_ref()
+            .and_then(|id| self.blocks.get(id))
+            .is_some_and(|b| b.opaque || (b.opaque_in_caves && matches!(zone, Zone::Cave(_))))
     }
 
     pub fn stack(&self, id: &str, n: u16) -> Stack {

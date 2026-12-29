@@ -213,37 +213,40 @@ fn underground_encounters_and_clocks_are_independent() {
 }
 
 #[test]
-fn walking_keeps_daylit_trees_and_boulders_at_their_world_positions() {
+fn walking_past_trees_and_rocks_keeps_resources_loot_and_creatures_visible() {
     let mut g = game();
     let at = |x| Location::default().at(Pos::new(x, 0));
     for (x, id) in [(1, "tree"), (2, "boulder"), (3, "tree"), (4, "iron_ore")] {
         g.edit(at(x)).tile.object = Some(id.into());
     }
-    g.drop_at(at(2), g.data.stack("wood", 1));
+    g.drop_at(at(4), g.data.stack("wood", 1));
     creature(&mut g, "rabbit", 5, 0);
     let mut view = View::default();
     let first = view.update(&mut g, "Sol").unwrap();
-    assert!(cell(&first, 2).drop.is_none());
-    assert!(cell(&first, 4).tile.object.is_none());
-    assert_eq!(first.actors.as_ref().unwrap().len(), 1);
-    let mut cells: HashMap<_, _> = first.cells.into_iter().map(|c| (c.pos, c.tile)).collect();
-    for dy in [0, 1, 1, -1, -1] {
-        if dy != 0 {
-            g.act("Sol", Action::Move(0, dy)).unwrap();
-            for _ in 0..4 {
-                g.tick()
-            }
-            let delta = view.update(&mut g, "Sol").unwrap();
-            cells.extend(delta.cells.into_iter().map(|c| (c.pos, c.tile)));
+    assert_eq!(cell(&first, 4).drop.as_deref(), Some("wood"));
+    assert_eq!(first.actors.as_ref().unwrap().len(), 2);
+    assert!(g.player("Sol").explored.contains_key(&at(5)));
+    g.state.mobs[0].next = 100;
+    let mut cells: HashMap<_, _> = first.cells.into_iter().map(|c| (c.pos, c)).collect();
+    for dy in [1, 1, -1, -1] {
+        g.act("Sol", Action::Move(0, dy)).unwrap();
+        for _ in 0..4 {
+            g.tick()
         }
-        for x in 1..=3 {
-            assert_eq!(cells[&at(x).pos].object, g.tile(at(x)).object, "x={x}");
+        let delta = view.update(&mut g, "Sol").unwrap();
+        cells.extend(delta.cells.into_iter().map(|c| (c.pos, c)));
+        assert_eq!(cells[&at(4).pos].drop.as_deref(), Some("wood"));
+        assert!(delta.actors.is_none_or(|actors| actors.len() == 2));
+        for x in 1..=4 {
+            assert_eq!(cells[&at(x).pos].tile.object, g.tile(at(x)).object, "x={x}");
         }
     }
 
     g.edit(at(1)).tile.object = Some("wall".into());
     let blocked = view.update(&mut g, "Sol").unwrap();
     assert!(cell(&blocked, 2).tile.object.is_none());
+    assert!(cell(&blocked, 4).drop.is_none());
+    assert_eq!(blocked.actors.unwrap().len(), 1);
     for x in 1..=4 {
         g.edit(at(x)).tile.object = None;
     }
@@ -253,6 +256,55 @@ fn walking_keeps_daylit_trees_and_boulders_at_their_world_positions() {
     g.state.tick = g.state.rules.hz * g.state.rules.day_seconds / 2;
     let night = view.update(&mut g, "Sol").unwrap();
     assert!(cell(&night, 6).tile.object.is_none());
+}
+
+#[test]
+fn only_barriers_block_sight_and_torchlight_on_the_surface() {
+    let mut g = game();
+    g.state.tick = g.state.rules.hz * g.state.rules.day_seconds / 2;
+    let at = |x| Location::default().at(Pos::new(x, 0));
+    g.edit(at(1)).tile.object = Some("torch".into());
+    let obstacle = at(2);
+    let target = at(4);
+    let unobstructed = g.light_at(target);
+    assert!(unobstructed[0] > g.state.rules.threshold);
+
+    for id in [
+        "tree", "boulder", "iron_ore", "coal_ore", "furnace", "cactus", "fence",
+    ] {
+        g.edit(obstacle).tile.object = Some(id.into());
+        assert!(g.solid(obstacle), "{id}");
+        assert!(g.sight(at(0), target), "{id}");
+        assert_eq!(g.light_at(target), unobstructed, "{id}");
+    }
+    for id in ["wall", "door"] {
+        g.edit(obstacle).tile.object = Some(id.into());
+        assert!(!g.sight(at(0), target), "{id}");
+        assert_eq!(g.light_at(target), world::daylight(0.), "{id}");
+    }
+    g.edit(obstacle).tile.object = Some("open_door".into());
+    assert!(g.sight(at(0), target));
+    assert_eq!(g.light_at(target), unobstructed);
+}
+
+#[test]
+fn cave_veins_still_form_an_opaque_wall() {
+    let mut g = game();
+    let zone = Zone::Cave(Pos::new(12, 0));
+    let from = Location {
+        zone,
+        pos: Pos::new(30, 31),
+    };
+    let middle = from.at(from.pos.offset(1, 0));
+    let to = from.at(from.pos.offset(2, 0));
+    for id in [
+        "iron_ore", "coal_ore", "crystal_ore", "cave_wall", "bedrock",
+    ] {
+        g.edit(middle).tile.object = Some(id.into());
+        assert!(!g.sight(from, to), "{id}");
+    }
+    g.edit(middle).tile.object = None;
+    assert!(g.sight(from, to));
 }
 
 #[test]

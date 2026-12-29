@@ -61,10 +61,7 @@ impl Game {
     }
     fn lights(&mut self, l: Location, r: i32, ambient: Rgb) -> HashMap<Pos, LitCell> {
         let sources = self.sources(l, r);
-        world::lighting(l.pos, r, ambient, &sources, |p| {
-            let id = self.tile(l.at(p)).object.clone();
-            id.is_some_and(|id| self.data.blocks[&id].opaque)
-        })
+        world::lighting(l.pos, r, ambient, &sources, |p| self.opaque(l.at(p)))
     }
     pub(super) fn light_at(&mut self, l: Location) -> Rgb {
         self.lights(l, 0, self.ambient(l.zone))[&l.pos].color
@@ -109,18 +106,11 @@ impl View {
             .retain(|p, _| p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y);
         let field = g.lights(loc, x.max(y), scene.ambient);
         self.visible.clear();
-        let mut opaque = HashSet::new();
-        let mut structures = HashSet::new();
-        for &p in field.keys() {
-            if let Some(id) = g.tile(loc.at(p)).object.clone()
-                && g.data.blocks[&id].opaque
-            {
-                opaque.insert(p);
-                if !g.data.blocks[&id].scenery {
-                    structures.insert(p);
-                }
-            }
-        }
+        let opaque: HashSet<_> = field
+            .keys()
+            .copied()
+            .filter(|&p| g.opaque(loc.at(p)))
+            .collect();
         for j in lo.y..=hi.y {
             for i in lo.x..=hi.x {
                 let pos = Pos::new(i, j);
@@ -155,13 +145,7 @@ impl View {
                     // Mantener el último aspecto visto, sin revelar a distancia
                     // que otro jugador ha abierto o cerrado una puerta.
                     tile.object = Some(known.clone());
-                } else if !(lit
-                    && loc.zone == Zone::Surface
-                    && block.is_some_and(|b| b.scenery)
-                    && world::visible(loc.pos, pos, |p| structures.contains(&p)))
-                {
-                    // En vista cenital el paisaje iluminado se distingue sobre
-                    // otros árboles y rocas. Esta excepción solo afecta al paisaje.
+                } else {
                     // Las vetas de una cueva son indistinguibles de la roca desnuda.
                     tile.object = match tile.object.as_deref() {
                         Some("wall" | "door") => Some("wall".into()),

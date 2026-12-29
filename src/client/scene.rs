@@ -50,13 +50,8 @@ pub(super) fn slot(
 }
 
 impl Play {
-    fn light_samples(&self, cell: &Cell, data: &Data) -> [[Rgb; 3]; 3] {
-        let wall = |c: &Cell| {
-            c.tile
-                .object
-                .as_ref()
-                .is_some_and(|id| data.blocks.get(id).is_some_and(|b| b.opaque))
-        };
+    fn light_samples(&self, cell: &Cell, data: &Data, zone: Zone) -> [[Rgb; 3]; 3] {
+        let wall = |c: &Cell| data.blocks_sight(&c.tile, zone);
         let mut samples = [[cell.light; 3]; 3];
         if wall(cell) {
             return samples;
@@ -96,7 +91,8 @@ impl Play {
                 {
                     s.sprite(id, x, y, z, WHITE)
                 }
-                s.frame.shade(x, y, z, self.light_samples(cell, &s.data));
+                let samples = self.light_samples(cell, &s.data, status.loc.zone);
+                s.frame.shade(x, y, z, samples);
                 if let Some(drop) = &cell.drop {
                     let size = (z * 2 / 3).max(2);
                     s.frame.rect(x, y + z - 1, z, 1, GOLD);

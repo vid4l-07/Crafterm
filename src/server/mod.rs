@@ -173,24 +173,16 @@ impl Game {
                 || (!self.solid(from.at(Pos::new(a.x, b.y)))
                     && !self.solid(from.at(Pos::new(b.x, a.y)))))
     }
+    fn opaque(&mut self, loc: Location) -> bool {
+        let tile = if let Some(c) = self.state.changes.get(&loc) {
+            &c.tile
+        } else {
+            self.world.tile(loc.zone, loc.pos)
+        };
+        self.data.blocks_sight(tile, loc.zone)
+    }
     fn sight(&mut self, a: Location, b: Location) -> bool {
-        if a.zone != b.zone {
-            return false;
-        }
-        // Consultas breves de interacción, independientes de la caché gráfica.
-
-        world::visible(a.pos, b.pos, |p| {
-            let blocks = |t: &Tile| {
-                t.object
-                    .as_ref()
-                    .is_some_and(|id| self.data.blocks[id].opaque)
-            };
-            if let Some(c) = self.state.changes.get(&a.at(p)) {
-                blocks(&c.tile)
-            } else {
-                blocks(self.world.tile(a.zone, p))
-            }
-        })
+        a.zone == b.zone && world::visible(a.pos, b.pos, |p| self.opaque(a.at(p)))
     }
     fn armor(&self, name: &str) -> u16 {
         self.player(name).bag.slots[BAG..]
