@@ -2,6 +2,10 @@ use super::*;
 use scene::{item_info, landscape, slot};
 
 const GRID_TOP: i32 = 3;
+const CHEST_START: usize = BAG + ARMOR;
+const EQUIPMENT: [&str; ARMOR] = ["Casco", "Coraza"];
+const SLOT_WIDTH: i32 = 5;
+const EQUIPMENT_STRIDE: i32 = 8;
 const SEARCH_ROW: i32 = 2;
 const RECIPE_TOP: i32 = SEARCH_ROW + 1;
 const SEARCH_LIMIT: usize = 34;
@@ -90,10 +94,10 @@ impl Play {
     }
 
     fn stack(&self, i: usize) -> Option<&Stack> {
-        if i < 29 {
+        if i < CHEST_START {
             self.bag.slots.get(i)?.as_ref()
         } else {
-            self.chest.as_ref()?.slots.get(i - 29)?.as_ref()
+            self.chest.as_ref()?.slots.get(i - CHEST_START)?.as_ref()
         }
     }
     fn select(&mut self, split: bool) -> io::Result<()> {
@@ -155,20 +159,17 @@ impl Play {
             }
             Panel::Craft => self.craft_key(&s.data, code)?,
             Panel::Bag => {
-                let n = if self.chest.is_some() { 56 } else { 29 };
+                let n = self.inventory_len();
                 let i = self.cursor;
                 match code {
                     Right | Tab => self.cursor = (i + 1) % n,
                     Left => self.cursor = (i + n - 1) % n,
                     Down | Up => {
-                        let (row, col) = grid(i);
-                        let rows = if n == 56 { 7 } else { 4 };
-                        let next = (row + if code == Down { 1 } else { rows - 1 }) % rows;
-                        self.cursor = index(next, if next == 3 { col.min(1) } else { col }).unwrap()
+                        self.cursor = vertical_slot(i, code == Down, self.chest.is_some())
                     }
                     Enter | Char(' ') => self.select(false)?,
                     Char('h') => self.select(true)?,
-                    _ if c.action(code) == "drop" && i < 29 => {
+                    _ if c.action(code) == "drop" && i < CHEST_START => {
                         self.carry = None;
                         self.link.send(Action::Drop(i, 1))?
                     }
@@ -185,11 +186,8 @@ impl Play {
         if self.panel == Panel::Bag
             && let MouseEventKind::Down(button) = m.kind
         {
-            let col = (x - (s.w - 54) / 2).div_euclid(6);
-            let row = (y - GRID_TOP).div_euclid(self.row_height(s));
-            if let Some(i) = index(row, col)
-                && (i < 29 || self.chest.is_some())
-            {
+            let layout = InventoryLayout::new(s.w, s.h, self.chest.is_some());
+            if let Some(i) = (0..self.inventory_len()).find(|&i| layout.contains(i, x, y)) {
                 self.cursor = i;
                 self.select(button == MouseButton::Right)?
             }
@@ -221,12 +219,8 @@ impl Play {
         }
         Ok(())
     }
-    fn row_height(&self, s: &Screen) -> i32 {
-        if self.chest.is_some() && s.h < 29 {
-            2
-        } else {
-            3
-        }
+    fn inventory_len(&self) -> usize {
+        CHEST_START + self.chest.as_ref().map_or(0, |chest| chest.slots.len())
     }
     fn scroll(&self, s: &Screen) -> usize {
         self.cursor
@@ -353,21 +347,22 @@ impl Play {
     }
     fn inventory(&self, s: &mut Screen) {
         s.frame.clear(INK);
-        let left = (s.w - 54) / 2;
-        let h = self.row_height(s);
+        let layout = InventoryLayout::new(s.w, s.h, self.chest.is_some());
         s.center(0, "M O C H I L A", GREEN, INK);
-        for i in 0..if self.chest.is_some() { 56 } else { 29 } {
-            let (r, col) = grid(i);
-            let x = left + col * 6;
-            let y = GRID_TOP + r * h;
+        for i in 0..self.inventory_len() {
+            let (x, y, h) = layout.slot(i);
             slot(s, x, y, self.stack(i), self.cursor == i, h);
             if self.carry.is_some_and(|(from, _)| from == i) {
-                s.frame.rect(x, y * 2, 5, 1, GREEN)
+                s.frame.rect(x, y * 2, SLOT_WIDTH, 1, GREEN)
             }
         }
-        s.text(left + 13, GRID_TOP + h * 3, "Casco · Coraza", FAINT, INK);
+        for (i, label) in EQUIPMENT.iter().enumerate() {
+            let (x, y, _) = layout.slot(BAG + i);
+            let label_x = x + (SLOT_WIDTH - label.chars().count() as i32) / 2;
+            s.text(label_x, y - 1, label, FAINT, INK);
+        }
         if self.chest.is_some() {
-            s.text(left + 42, GRID_TOP + h * 4 - 1, "COFRE ↓", GOLD, INK)
+            s.text(layout.left + 42, layout.chest_top - 1, "COFRE ↓", GOLD, INK)
         }
         if let Some(st) = self.stack(self.cursor) {
             s.center(s.h - 4, &item_info(&s.data, st), TEXT, INK)
@@ -467,20 +462,113 @@ impl Play {
         s.text(left + 10, s.h - 4, &ingredients, TEXT, PANEL);
     }
 }
-fn grid(i: usize) -> (i32, i32) {
-    let k = if i >= 29 { i + 7 } else { i };
-    ((k / 9) as i32, (k % 9) as i32)
+
+/// El dibujo y el ratón usan los mismos límites, incluidos los huecos entre filas.
+struct InventoryLayout {
+    left: i32,
+    height: i32,
+    equipment_left: i32,
+    equipment_top: i32,
+    chest_top: i32,
+    chest_height: i32,
 }
-fn index(row: i32, col: i32) -> Option<usize> {
-    if !(0..7).contains(&row) || !(0..9).contains(&col) || (row == 3 && col > 1) {
-        return None;
+
+impl InventoryLayout {
+    fn new(width: i32, rows: i32, chest: bool) -> Self {
+        let height = if chest && rows < 29 { 2 } else { 3 };
+        // Una fila de separación y otra para los nombres del equipo.
+        let equipment_top = GRID_TOP + 3 * height + 2;
+        let equipment_end = equipment_top + height;
+        // Reservar las cuatro últimas filas para la descripción y los controles.
+        let available = rows - 4 - equipment_end;
+        let chest_height = if available >= 10 { 3 } else { 2 };
+        let chest_top = equipment_end + (available - 3 * chest_height).clamp(1, 2);
+        Self {
+            left: (width - 54) / 2,
+            height,
+            equipment_left: (width - SLOT_WIDTH - EQUIPMENT_STRIDE) / 2,
+            equipment_top,
+            chest_top,
+            chest_height,
+        }
     }
-    Some((row * 9 + col - if row >= 4 { 7 } else { 0 }) as usize)
+
+    fn slot(&self, i: usize) -> (i32, i32, i32) {
+        if (BAG..CHEST_START).contains(&i) {
+            let x = self.equipment_left + (i - BAG) as i32 * EQUIPMENT_STRIDE;
+            return (x, self.equipment_top, self.height);
+        }
+        let (offset, top, height) = if i < BAG {
+            (i, GRID_TOP, self.height)
+        } else {
+            (i - CHEST_START, self.chest_top, self.chest_height)
+        };
+        let x = self.left + (offset % 9) as i32 * 6;
+        let y = top + (offset / 9) as i32 * height;
+        (x, y, height)
+    }
+
+    fn contains(&self, i: usize, x: i32, y: i32) -> bool {
+        let (left, top, h) = self.slot(i);
+        (left..left + SLOT_WIDTH).contains(&x) && (top..top + h).contains(&y)
+    }
+}
+
+fn vertical_slot(i: usize, down: bool, chest: bool) -> usize {
+    let (row, col) = match i {
+        0..BAG => (i / 9, i % 9),
+        BAG..CHEST_START => (3, 3 + (i - BAG) * 2),
+        _ => (4 + (i - CHEST_START) / 9, (i - CHEST_START) % 9),
+    };
+    let rows = if chest { 7 } else { 4 };
+    let next = (row + if down { 1 } else { rows - 1 }) % rows;
+    match next {
+        3 => BAG + usize::from(col > 4),
+        4.. => CHEST_START + (next - 4) * 9 + col,
+        _ => next * 9 + col,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn equipment_is_centered_and_separate_from_the_bag_and_chest() {
+        for (w, h) in [(64, 24), (81, 29), (110, 31), (110, 36)] {
+            for chest in [false, true] {
+                let layout = InventoryLayout::new(w, h, chest);
+                let (x, y, height) = layout.slot(BAG);
+                let (right, row, _) = layout.slot(BAG + 1);
+                assert_eq!(y, row);
+                assert!((x + right + SLOT_WIDTH - w).abs() <= 1);
+                assert!(x + SLOT_WIDTH < right);
+                assert_eq!(y, GRID_TOP + 3 * height + 2);
+                for i in BAG..CHEST_START {
+                    let (left, top, _) = layout.slot(i);
+                    assert!(layout.contains(i, left + 2, top));
+                    assert!(!layout.contains(i, left + 2, top - 1));
+                    assert!(!layout.contains(i, x + SLOT_WIDTH, top));
+                }
+                if chest {
+                    assert!(layout.chest_top > y + height);
+                    let (_, last, size) = layout.slot(CHEST_START + BAG - 1);
+                    assert!(last + size <= h - 4);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn arrows_follow_equipment_columns_between_bag_and_chest() {
+        for (i, col) in [(BAG, 3), (BAG + 1, 5)] {
+            assert_eq!(vertical_slot(i, false, true), 18 + col);
+            assert_eq!(vertical_slot(18 + col, true, true), i);
+            assert_eq!(vertical_slot(i, true, true), CHEST_START + col);
+            assert_eq!(vertical_slot(CHEST_START + col, false, true), i);
+            assert_eq!(vertical_slot(i, true, false), col);
+        }
+    }
 
     #[test]
     fn search_keeps_catalog_indices_for_crafting() {
