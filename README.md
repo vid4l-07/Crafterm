@@ -126,4 +126,4 @@ To keep a world running after closing your client, start a separate process from
 - At minimum zoom in very large windows, the synchronized area limit can leave empty margins. Exploration history and modifications grow with use. Saving large worlds can cause pauses.
 - Discovery between physical machines and the experience in a real Kitty window still need manual verification. Loopback clients and pseudoterminal keyboard and mouse sequences have been tested.
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for the architecture, content extension examples, and tests. The unchanged Spanish reference documents are in [es/](es/).
+See [DEVELOPMENT.md](DEVELOPMENT.md) for the architecture, content extension examples, and tests.
