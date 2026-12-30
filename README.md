@@ -8,7 +8,7 @@ A real-time survival sandbox for the Linux terminal. Start empty-handed in a mea
 
 Try the game directly over SSH without building or installing it locally.
 
-```sh
+```bash
 ssh nl-ams05.altare.global -p 32388
 ```
 
@@ -26,7 +26,7 @@ On Fedora, the required compiler and terminal packages are `rust`, `cargo`, `gcc
 
 Run from the project directory:
 
-```sh
+```bash
 cargo build --release --workspace
 ./target/release/out-of-bounds
 ```
@@ -37,7 +37,7 @@ You can also use `cargo run --release`. The binary embeds the catalog and sprite
 
 After building in release mode, jump straight into a new world:
 
-```sh
+```bash
 ./target/release/out-of-bounds --demo
 ```
 
@@ -110,7 +110,7 @@ Use the same build and **different player names**. Set names in Settings.
 
 To keep a world running after closing your client, start a separate process from the saves directory's parent:
 
-```sh
+```bash
 ./target/release/out-of-bounds --server Valley --bind 0.0.0.0:42617 --seed 123
 ```
 
