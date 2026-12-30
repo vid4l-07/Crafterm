@@ -246,7 +246,7 @@ impl Play {
                     );
                     s.center(mid + 2, "Intro · Reaparecer     Esc · Salir", GOLD, INK)
                 } else {
-                    s.center(mid - 4, "L U M B R E", GOLD, INK);
+                    s.center(mid - 4, "O U T   O F   B O U N D S", GOLD, INK);
                     let exit = if self.demo {
                         "Intro · Continuar    Q · Salir"
                     } else {

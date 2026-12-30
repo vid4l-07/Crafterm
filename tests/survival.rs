@@ -1,5 +1,5 @@
 //! Pruebas a través de la misma API de acciones que consume el servidor TCP.
-use ai_game::{
+use out_of_bounds::{
     content::{ARMOR, BAG},
     protocol::Action,
     server::{Game, Save},
@@ -26,7 +26,7 @@ fn reload(g: Game) -> Game {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let dir = std::env::temp_dir().join(format!("ai_game-{}-{nonce}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("out-of-bounds-{}-{nonce}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let path = dir.join("world.json");
     g.state.store(&path).unwrap();

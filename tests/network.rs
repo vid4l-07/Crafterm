@@ -1,4 +1,4 @@
-use ai_game::{
+use out_of_bounds::{
     content::Stack,
     protocol::*,
     server::{Options, Player, Save, Server},
@@ -52,7 +52,7 @@ impl Running {
             .duration_since(SystemTime::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::env::temp_dir().join(format!("lumbre-{}-{nanos}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("out-of-bounds-{}-{nanos}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let dir = TestDir(dir);
         let settings = options(&dir.0, lan);
@@ -158,7 +158,7 @@ fn multiplayer_discovery_chat_shared_build_cave_and_reconnect() {
     let mut server = Running::start(true);
     let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
     udp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
-    udp.send_to(b"LUMBRE/1", ("127.0.0.1", LAN_PORT)).unwrap();
+    udp.send_to(b"OUT_OF_BOUNDS/1", ("127.0.0.1", LAN_PORT)).unwrap();
     let mut buf = [0; 512];
     let len = udp.recv(&mut buf).unwrap();
     let notice: (String, u16, bool) = serde_json::from_slice(&buf[..len]).unwrap();

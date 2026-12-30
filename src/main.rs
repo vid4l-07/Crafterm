@@ -1,6 +1,6 @@
 mod client;
 
-use ai_game::{
+use out_of_bounds::{
     protocol::DEFAULT_PORT,
     server::{Options, Server},
     shared::safe_name,
@@ -42,7 +42,7 @@ fn main() -> io::Result<()> {
                 name: name.clone(),
                 path: Some(path(&name)),
                 addr: format!("0.0.0.0:{DEFAULT_PORT}"),
-                password: std::env::var("LUMBRE_PASSWORD").unwrap_or_default(),
+                password: std::env::var("OUT_OF_BOUNDS_PASSWORD").unwrap_or_default(),
                 pvp: false,
                 lan: true,
                 seed: seed(),
@@ -66,16 +66,16 @@ fn main() -> io::Result<()> {
             }
             let server = Server::bind(opts)?;
             println!(
-                "Lumbre · {name} · {} · Ctrl+C para guardar y cerrar",
+                "Out of Bounds · {name} · {} · Ctrl+C para guardar y cerrar",
                 server.addr()?
             );
             server.run(stop)
         }
         Some("--help" | "-h") => {
             println!(
-                "ai_game [--demo | --server MUNDO [--bind IP:PUERTO] [--seed N] [--pvp]]\n\
+                "out-of-bounds [--demo | --server MUNDO [--bind IP:PUERTO] [--seed N] [--pvp]]\n\
                  --demo inicia una partida individual sin guardar. Pulsa Esc y luego Q para salir.\n\
-                 La contraseña opcional del servidor se lee de LUMBRE_PASSWORD."
+                 La contraseña opcional del servidor se lee de OUT_OF_BOUNDS_PASSWORD."
             );
             Ok(())
         }

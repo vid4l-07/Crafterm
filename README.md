@@ -1,4 +1,4 @@
-# Crafterm
+# Out of Bounds
 
 Un sandbox de supervivencia en tiempo real para la terminal de Linux. Empiezas con las manos vacías en una pradera. Puedes vivir de la caza y los cultivos, tender puentes, levantar una casa o llevar un pico de hierro y un puñado de antorchas a las cuevas. El mundo sigue el ciclo de día y noche y admite varios jugadores en la misma red.
 
@@ -14,7 +14,7 @@ Desde el directorio del proyecto ejecuta
 
 ```sh
 cargo build --release --workspace
-./target/release/ai_game
+./target/release/out-of-bounds
 ```
 
 También puedes utilizar `cargo run --release`. El binario lleva dentro el catálogo y los sprites. Los ajustes y las partidas se leen y escriben **en el directorio desde el que lo ejecutas**. Si cambias de directorio, verás otra lista de mundos.
@@ -27,7 +27,7 @@ Después de compilar en modo `release`, puedes entrar directamente en un mundo n
 ./game --demo
 ```
 
-`game` es un enlace a `target/release/ai_game`. También puedes usar `cargo run --release -- --demo`. Cada ejecución genera otra semilla y usa los controles predeterminados. La partida solo existe en memoria. La demo no lee ni escribe mundos ni ajustes. Pulsa **Esc** y luego **Q** para cerrar el programa y descartar el progreso.
+`game` es un enlace a `target/release/out-of-bounds`. También puedes usar `cargo run --release -- --demo`. Cada ejecución genera otra semilla y usa los controles predeterminados. La partida solo existe en memoria. La demo no lee ni escribe mundos ni ajustes. Pulsa **Esc** y luego **Q** para cerrar el programa y descartar el progreso.
 
 ## Primera partida
 
@@ -97,10 +97,10 @@ Usa la misma compilación y **nombres de jugador diferentes**. Puedes elegirlos 
 Para mantener el mundo activo al cerrar el cliente, inicia un proceso independiente desde el directorio de las partidas.
 
 ```sh
-./target/release/ai_game --server Valle --bind 0.0.0.0:42617 --seed 123
+./target/release/out-of-bounds --server Valle --bind 0.0.0.0:42617 --seed 123
 ```
 
-`--server Valle` basta con los valores por defecto. La semilla se aplica al crear el mundo. Añade `--pvp` para activar daño entre jugadores. El servidor lee la clave opcional de la variable de entorno `LUMBRE_PASSWORD`. Cierra con Ctrl+C o SIGTERM para guardar. Los clientes pueden entrar y salir sin detener el proceso.
+`--server Valle` basta con los valores por defecto. La semilla se aplica al crear el mundo. Añade `--pvp` para activar daño entre jugadores. El servidor lee la clave opcional de la variable de entorno `OUT_OF_BOUNDS_PASSWORD`. Cierra con Ctrl+C o SIGTERM para guardar. Los clientes pueden entrar y salir sin detener el proceso.
 
 **Úsalo solo en redes locales de confianza.** El protocolo transmite chat, nombre y contraseña en claro. La clave es común y cualquiera que conozca el nombre de un jugador desconectado puede usar su personaje. El servidor admite hasta 16 conexiones. Para escuchar solo en el propio equipo usa `--bind 127.0.0.1:42617`. Antes de abrirlo a Internet harían falta cifrado autenticado, identidad individual, controles de admisión y una revisión del protocolo y sus límites.
 

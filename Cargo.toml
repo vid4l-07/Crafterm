@@ -1,5 +1,5 @@
 [package]
-name = "ai_game"
+name = "out-of-bounds"
 version = "0.1.0"
 edition = "2024"
 

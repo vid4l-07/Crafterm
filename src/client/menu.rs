@@ -1,5 +1,5 @@
 use super::*;
-use ai_game::server::Options;
+use out_of_bounds::server::Options;
 
 #[derive(PartialEq, Eq, Clone, Copy)]
 enum Page {
@@ -373,7 +373,7 @@ impl Menu {
         };
         s.center(s.h - 2, hint, FAINT, INK);
         let msg = if self.message.is_empty() {
-            format!("{}  ·  LUMBRE   0.1", c.name)
+            format!("{}  ·  Out of Bounds   0.1", c.name)
         } else {
             self.message.clone()
         };
@@ -413,21 +413,35 @@ fn skyline(s: &mut Screen, top: i32) {
     }
     s.sprite("player", s.w / 2 - 11, h - 13, 8, WHITE);
     s.sprite("fire", s.w / 2 + 2, h - 13, 8, WHITE);
-    // Logotipo de cinco filas, a dos píxeles por punto.
+    // El título completo también debe caber en la ventana mínima de 64 columnas.
     let letters = [
-        [16, 16, 16, 16, 31],
-        [17, 17, 17, 17, 14],
-        [17, 27, 21, 17, 17],
-        [30, 17, 30, 17, 30],
-        [30, 17, 30, 18, 17],
-        [31, 16, 30, 16, 31],
+        [14, 17, 17, 17, 14], // O
+        [17, 17, 17, 17, 14], // U
+        [31, 4, 4, 4, 4],     // T
+        [14, 17, 17, 17, 14], // O
+        [31, 16, 30, 16, 16], // F
+        [30, 17, 30, 17, 30], // B
+        [14, 17, 17, 17, 14], // O
+        [17, 17, 17, 17, 14], // U
+        [17, 25, 21, 19, 17], // N
+        [30, 17, 17, 17, 30], // D
+        [15, 16, 14, 1, 30],  // S
     ];
-    let size = if s.w >= 76 { 2 } else { 1 };
+    let width = letters.len() as i32 * 6 - 1 + 6;
+    if s.w < width + 2 {
+        s.center(top - 5, "O U T   O F   B O U N D S", GOLD, INK);
+        return;
+    }
+    let size = if s.w >= width * 2 + 6 { 2 } else { 1 };
+    let mut left = (s.w - width * size) / 2;
     for (i, letter) in letters.iter().enumerate() {
+        if i == 3 || i == 5 {
+            left += 3 * size;
+        }
         for (row, bits) in letter.iter().enumerate() {
             for x in 0..5 {
                 if bits & (16 >> x) != 0 {
-                    let px = (s.w - 35 * size) / 2 + (i as i32 * 6 + x) * size;
+                    let px = left + x * size;
                     let py = (top - 3) * 2 - 5 * size + row as i32 * size;
                     s.frame.rect(px, py + 1, size, size, [152, 74, 57]);
                     s.frame
@@ -435,5 +449,6 @@ fn skyline(s: &mut Screen, top: i32) {
                 }
             }
         }
+        left += 6 * size;
     }
 }

@@ -139,7 +139,7 @@ impl Server {
         let mut buffer = [0; 32];
         for _ in 0..MAX_CLIENTS {
             match socket.recv_from(&mut buffer) {
-                Ok((len, addr)) if &buffer[..len] == b"LUMBRE/1" => {
+                Ok((len, addr)) if &buffer[..len] == LAN_QUERY => {
                     let reply = (
                         &self.options.name,
                         self.addr()?.port(),

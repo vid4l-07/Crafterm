@@ -1,6 +1,6 @@
 //! Todos los modos hablan el mismo protocolo, incluso el cliente local.
 use super::*;
-use ai_game::server::{Options, Server};
+use out_of_bounds::server::{Options, Server};
 use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
 use std::thread::{self, JoinHandle};
 
@@ -103,7 +103,7 @@ impl Browser {
         if self.last.elapsed() >= Duration::from_secs(3) {
             self.last = Instant::now();
             for ip in ["255.255.255.255", "127.0.0.1"] {
-                let _ = self.socket.send_to(b"LUMBRE/1", (ip, LAN_PORT));
+                let _ = self.socket.send_to(LAN_QUERY, (ip, LAN_PORT));
             }
         }
         let mut buf = [0; 512];

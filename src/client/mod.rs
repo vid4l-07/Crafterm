@@ -4,7 +4,7 @@ mod panels;
 mod play;
 mod scene;
 
-use ai_game::{content::*, graphics::*, protocol::*, shared::*};
+use out_of_bounds::{content::*, graphics::*, protocol::*, shared::*};
 use crossterm::{
     event::{
         self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,

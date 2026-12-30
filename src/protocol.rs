@@ -8,6 +8,7 @@ use std::{
 
 pub const VERSION: u16 = 1;
 pub const LAN_PORT: u16 = 42618;
+pub const LAN_QUERY: &[u8] = b"OUT_OF_BOUNDS/1";
 pub const DEFAULT_PORT: u16 = 42617;
 pub const MAX_COMMAND: usize = 2048;
 pub const MAX_UPDATE: usize = 2 * 1024 * 1024;

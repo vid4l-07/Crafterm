@@ -1,8 +1,8 @@
-# Desarrollo de Lumbre
+# Desarrollo de Out of Bounds
 
 ## Punto de entrada
 
-El paquete `ai_game` tiene una biblioteca y un binario. Ambos se compilan en el mismo workspace de Cargo. La biblioteca exporta los tipos compartidos, el catálogo, el protocolo, la simulación y las primitivas gráficas. El binario contiene los argumentos, el cliente y la interfaz. Esta división permite probar `Game` y `Server` sin abrir una terminal ni duplicar reglas.
+El paquete `out-of-bounds` tiene una biblioteca y un binario. Ambos se compilan en el mismo workspace de Cargo. La biblioteca exporta los tipos compartidos, el catálogo, el protocolo, la simulación y las primitivas gráficas. El binario contiene los argumentos, el cliente y la interfaz. Esta división permite probar `Game` y `Server` sin abrir una terminal ni duplicar reglas.
 
 Para seguir una acción concreta empieza por [Play::key](src/client/play.rs), abre [Action](src/protocol.rs), localiza su rama en [Game::act](src/server/actions.rs) y mira cómo [View::update](src/server/view.rs) publica el resultado. Para cambiar el contenido empieza por [assets](assets/).
 
@@ -115,7 +115,7 @@ El transporte de juego es TCP. Cada trama lleva cuatro bytes de longitud sin sig
 - El primer mensaje es `Request::Hello { version, name, password }`. Hay diez segundos para identificarse. El servidor responde con `Welcome(1)` o `Error` y cierra en caso de fallo. Una conexión autenticada por la clave común solo puede emitir `Act`.
 - `Action::View` solicita semiejes en casillas. Se limitan a 64 en X y 48 en Y y al valor de `vision`. El primer `State` incluye las casillas del rectángulo, inventario, estado y actores visibles. Los siguientes transmiten las casillas que cambian. `bounds` permite descartar las que salen del área. Al cambiar de zona se limpia la réplica. Los inventarios y la lista de actores se sustituyen completos cuando cambian. `close_chest` distingue cerrar de mantener el estado anterior.
 - `Map` consulta solo terreno explorado en la zona actual y en un cuadrado de radio 60 alrededor de un centro desplazable. Se agrupan consultas a un máximo de diez por segundo. El chat acepta hasta 240 bytes sin caracteres de control y separa envíos por medio segundo. `Notice` lleva avisos recuperables.
-- El descubrimiento del cliente IPv4 envía `LUMBRE/1` cada tres segundos al puerto UDP 42618 de broadcast y de loopback. El servidor responde al origen con una tupla JSON como `["Valle",42617,true]`. El último campo indica si hay clave. Si el puerto de anuncios está ocupado queda disponible la conexión TCP manual.
+- El descubrimiento del cliente IPv4 envía `OUT_OF_BOUNDS/1` cada tres segundos al puerto UDP 42618 de broadcast y de loopback. El servidor responde al origen con una tupla JSON como `["Valle",42617,true]`. El último campo indica si hay clave. Si el puerto de anuncios está ocupado queda disponible la conexión TCP manual.
 - La desconexión elimina la sesión y conserva el personaje. La siguiente conexión entrega otra vista inicial. La identidad se basa en el nombre. La clave viaja en claro y el descubrimiento carece de autenticación. Para Internet habría que proteger el transporte, negociar versiones y capacidades, incorporar identidades verificables, controlar el abuso y revisar el manejo de datos de pares no confiables.
 
 ## Configuración y ejemplos de ampliación
