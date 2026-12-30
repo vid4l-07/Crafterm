@@ -1,10 +1,10 @@
 {
-  "sheep":    {"name": "Oveja",   "hostile": false, "grounds": ["grass", "forest"],              "night": false, "chance": 4.0, "hp": 11, "damage":  0, "range": 1, "speed": 1.3, "drops": [["meat", 2], ["wool", 2]]},
-  "rabbit":   {"name": "Conejo",  "hostile": false, "grounds": ["grass", "rock", "sand"],        "night": false, "chance": 3.0, "hp":  8, "damage":  0, "range": 1, "speed": 2.1, "drops": [["meat", 1]]},
-  "zombie":   {"name": "Zombi",   "hostile": true,  "grounds": ["grass", "forest", "rock"],      "night": true,  "chance": 5.0, "hp": 19, "damage":  8, "range": 1, "speed": 1.6, "drops": [["coal", 1]]},
-  "skeleton": {"name": "Arquero", "hostile": true,  "grounds": ["rock", "sand", "grass", "cave"],"night": true,  "chance": 1.8, "hp": 16, "damage":  7, "range": 6, "speed": 1.7, "drops": [["arrow", 4]]},
-  "spider":   {"name": "Araña",   "hostile": true,  "grounds": ["forest", "cave"],               "night": true,  "chance": 2.0, "hp": 13, "damage":  6, "range": 1, "speed": 3.2, "drops": [["wool", 1]]},
-  "slime":    {"name": "Baba",    "hostile": true,  "grounds": ["grass", "forest", "cave"],      "night": true,  "chance": 2.5, "hp": 12, "damage":  5, "range": 1, "speed": 1.3, "drops": [["seed", 3]]},
-  "scorpion": {"name": "Alacrán", "hostile": true,  "grounds": ["sand"],                         "night": false, "chance": 1.0, "hp": 15, "damage":  7, "range": 1, "speed": 2.1, "drops": [["meat", 1]]},
-  "wraith":   {"name": "Espectro","hostile": true,  "grounds": ["cave"],                         "night": false, "chance": 5.0, "hp": 38, "damage": 14, "range": 1, "speed": 2.4, "drops": [["raw_iron", 2], ["coal", 2]]}
+  "sheep":    {"name": "Sheep",   "hostile": false, "grounds": ["grass", "forest"],              "night": false, "chance": 4.0, "hp": 11, "damage":  0, "range": 1, "speed": 1.3, "drops": [["meat", 2], ["wool", 2]]},
+  "rabbit":   {"name": "Rabbit",  "hostile": false, "grounds": ["grass", "rock", "sand"],        "night": false, "chance": 3.0, "hp":  8, "damage":  0, "range": 1, "speed": 2.1, "drops": [["meat", 1]]},
+  "zombie":   {"name": "Zombie",   "hostile": true,  "grounds": ["grass", "forest", "rock"],      "night": true,  "chance": 5.0, "hp": 19, "damage":  8, "range": 1, "speed": 1.6, "drops": [["coal", 1]]},
+  "skeleton": {"name": "Skeleton archer", "hostile": true,  "grounds": ["rock", "sand", "grass", "cave"],"night": true,  "chance": 1.8, "hp": 16, "damage":  7, "range": 6, "speed": 1.7, "drops": [["arrow", 4]]},
+  "spider":   {"name": "Spider",   "hostile": true,  "grounds": ["forest", "cave"],               "night": true,  "chance": 2.0, "hp": 13, "damage":  6, "range": 1, "speed": 3.2, "drops": [["wool", 1]]},
+  "slime":    {"name": "Slime",    "hostile": true,  "grounds": ["grass", "forest", "cave"],      "night": true,  "chance": 2.5, "hp": 12, "damage":  5, "range": 1, "speed": 1.3, "drops": [["seed", 3]]},
+  "scorpion": {"name": "Scorpion", "hostile": true,  "grounds": ["sand"],                         "night": false, "chance": 1.0, "hp": 15, "damage":  7, "range": 1, "speed": 2.1, "drops": [["meat", 1]]},
+  "wraith":   {"name": "Wraith","hostile": true,  "grounds": ["cave"],                         "night": false, "chance": 5.0, "hp": 38, "damage": 14, "range": 1, "speed": 2.4, "drops": [["raw_iron", 2], ["coal", 2]]}
 }

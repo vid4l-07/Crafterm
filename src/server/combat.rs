@@ -15,7 +15,7 @@ impl Game {
             return;
         }
         if self.online[n].sleeping {
-            self.wake(n, "El daño te ha despertado");
+            self.wake(n, "Damage woke you up");
         }
         let mut damage = raw;
         if !hunger {
@@ -70,7 +70,7 @@ impl Game {
     pub(super) fn hit(&mut self, n: &str, l: Location) -> Outcome {
         let now = self.state.tick;
         if now < self.online[n].attack {
-            return Err("Espera al siguiente golpe".into());
+            return Err("Wait before attacking again".into());
         }
         let a = self.player(n).loc;
         let item = self.held(n).map(|s| &self.data.items[&s.id]);
@@ -82,7 +82,7 @@ impl Game {
             return self.start_work(n, l);
         }
         if a == l || !a.near(l, (range as f32).max(1.42)) || !self.sight(a, l) {
-            return Err("Objetivo fuera de alcance".into());
+            return Err("Target out of reach".into());
         }
         if bow {
             self.player_mut(n).bag.remove("arrow", 1)?;

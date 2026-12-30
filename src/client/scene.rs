@@ -59,7 +59,7 @@ impl Play {
         let at = |x, y| self.cells.get(&cell.pos.offset(x, y)).filter(|n| !wall(n));
         for dy in -1..=1 {
             for dx in -1..=1 {
-                // No suavizar a través de una pared ni de su esquina.
+                // Do not blend lighting through walls or their corners.
                 if let Some(other) = at(dx, dy)
                     && (dx == 0 || dy == 0 || (at(dx, 0).is_some() && at(0, dy).is_some()))
                 {
@@ -110,7 +110,7 @@ impl Play {
             if let Some(id) = &cell.drop
                 && let Some(item) = s.data.items.get(id)
             {
-                target = format!("Recoger {}", item.name)
+                target = format!("Pick up {}", item.name)
             }
         }
         for a in &self.actors {
@@ -128,7 +128,7 @@ impl Play {
             } else if a.pos == self.target()
                 && let Some(d) = s.data.mobs.get(&a.sprite)
             {
-                target = format!("{} · {} PV", d.name, a.hp)
+                target = format!("{} · {} HP", d.name, a.hp)
             }
         }
         let (x, y) = self.camera.screen(self.target());
@@ -161,7 +161,7 @@ impl Play {
         let row = s.h - HUD;
         s.bar(0, row, s.w, HUD, INK);
         let time = format!(
-            "X:{} Y:{}  Día {}  {:02}:{:02}",
+            "X:{} Y:{}  Day {}  {:02}:{:02}",
             here.x,
             here.y,
             status.day,
@@ -169,14 +169,14 @@ impl Play {
             status.minute % 60
         );
         let time_x = s.w - 1 - time.chars().count() as i32;
-        // Reservar espacio para coordenadas largas en terminales estrechas.
+        // Leave room for long coordinates in narrow terminals.
         if time_x >= 36 {
-            s.text(1, row, &format!("Vida {:3}", status.hp), RED, INK);
-            s.text(11, row, &format!("Comida {:3}", status.food), GOLD, INK);
-            s.text(23, row, &format!("Armadura {}", status.armor), GREEN, INK);
+            s.text(1, row, &format!("Health {:3}", status.hp), RED, INK);
+            s.text(12, row, &format!("Hunger {:3}", status.food), GOLD, INK);
+            s.text(23, row, &format!("Armor {}", status.armor), GREEN, INK);
         } else {
-            s.text(1, row, &format!("V:{}", status.hp), RED, INK);
-            s.text(7, row, &format!("C:{}", status.food), GOLD, INK);
+            s.text(1, row, &format!("H:{}", status.hp), RED, INK);
+            s.text(7, row, &format!("F:{}", status.food), GOLD, INK);
             s.text(13, row, &format!("A:{}", status.armor), GREEN, INK);
         }
         s.text(time_x, row, &time, TEXT, INK);
@@ -209,7 +209,7 @@ impl Play {
         }
         let name = self.bag.slots[status.slot]
             .as_ref()
-            .map_or_else(|| "Mano".into(), |st| item_info(&s.data, st));
+            .map_or_else(|| "Bare hands".into(), |st| item_info(&s.data, st));
         let right = if status.progress > 0 {
             format!("{}  {}%", target, status.progress)
         } else {
@@ -240,15 +240,15 @@ pub(super) fn item_info(data: &Data, stack: &Stack) -> String {
     let mut info = format!("{} ×{}", item.name, stack.count);
     if item.durability > 0 {
         info += &format!(
-            " · {}/{} · daño {}",
+            " · {}/{} · damage {}",
             stack.wear, item.durability, item.damage
         )
     }
     if item.armor > 0 {
-        info += &format!(" · defensa {}", item.armor)
+        info += &format!(" · defense {}", item.armor)
     }
     if item.food > 0 {
-        info += &format!(" · comida +{}", item.food)
+        info += &format!(" · food +{}", item.food)
     }
     info
 }

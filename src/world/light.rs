@@ -13,20 +13,20 @@ pub struct Light {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LitCell {
     pub color: Rgb,
-    /// Una fuente con visión alcanza la casilla sin obstáculos.
+    /// A vision source reaches this tile without obstruction.
     pub in_sight: bool,
 }
 
-/// Recorrido de la rejilla desde el centro de una casilla al de otra.
-/// La primera pared se ve, lo que hay detrás queda oculto.
+/// Traverse the grid from one tile center to another.
+/// The first wall is visible; anything behind it stays hidden.
 pub fn visible(from: Pos, to: Pos, mut opaque: impl FnMut(Pos) -> bool) -> bool {
     let dx = u64::from(from.x.abs_diff(to.x));
     let dy = u64::from(from.y.abs_diff(to.y));
     let sx = to.x.cmp(&from.x) as i32;
     let sy = to.y.cmp(&from.y) as i32;
     let mut p = from;
-    // Distancia al próximo cruce de cada eje, multiplicada por 2*dx*dy
-    // para no dividir ni acumular errores de redondeo en las esquinas.
+    // Distance to the next crossing on each axis, multiplied by 2*dx*dy
+    // to avoid division and accumulated rounding errors at corners.
     let mut tx = dy;
     let mut ty = dx;
     while p != to {
@@ -55,8 +55,8 @@ pub fn visible(from: Pos, to: Pos, mut opaque: impl FnMut(Pos) -> bool) -> bool 
     true
 }
 
-/// Intensidad RGB en el cuadrado de interés. También admite luces cuyo
-/// origen quede fuera de la vista. Solo se trazan rayos dentro de su radio.
+/// RGB intensity in the area of interest. Also handles sources outside
+/// the view. Only trace rays within each source's radius.
 pub fn lighting(
     center: Pos,
     radius: i32,
@@ -79,7 +79,7 @@ pub fn lighting(
         }
     }
     for source in lights {
-        // A pleno sol seguimos trazando los rayos que aportan visión.
+        // Continue tracing vision-granting rays even in full daylight.
         if ambient == [255; 3] && !source.grants_vision {
             continue;
         }
@@ -110,7 +110,7 @@ pub fn lighting(
     field
 }
 
-/// Fracción de día, con medianoche en 0 y mediodía en 0.5.
+/// Day fraction, with midnight at 0 and noon at 0.5.
 pub fn daylight(phase: f32) -> Rgb {
     const SKY: [(f32, Rgb); 8] = [
         (0.0, [22, 30, 48]),

@@ -28,7 +28,7 @@ pub struct Biome {
 impl Default for WorldConfig {
     fn default() -> Self {
         serde_json::from_str(include_str!("../../assets/world.json"))
-            .expect("assets/world.json inválido")
+            .expect("Invalid assets/world.json")
     }
 }
 
@@ -42,7 +42,7 @@ impl WorldConfig {
             || !(1..=12).contains(&self.cave_iterations)
             || self.biomes.is_empty()
         {
-            return Err("Dimensiones o iteraciones del mundo fuera de rango".into());
+            return Err("World dimensions or iteration count out of range".into());
         }
         let fraction = |value: &f64| (0.0..=1.0).contains(value);
         let distribution = |weights: &BTreeMap<String, f64>| {
@@ -64,7 +64,7 @@ impl WorldConfig {
                     || !distribution(&b.objects)
             })
         {
-            return Err("Bioma o probabilidades del mundo inválidos".into());
+            return Err("Invalid biome or world probabilities".into());
         }
         Ok(())
     }

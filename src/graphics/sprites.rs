@@ -24,8 +24,8 @@ struct Sprite {
     quarter: [Texel; 4],
 }
 
-/// Para 2×2 y 4×4 promediamos bloques de píxeles al cargar el atlas. Un
-/// muestreo puntual perdería detalles finos como las flechas y las antorchas.
+/// Average pixel blocks when loading 2×2 and 4×4 atlas variants.
+/// Point sampling would lose fine details such as arrows and torches.
 fn reduce<const N: usize>(source: &[Texel; 64], side: usize) -> [Texel; N] {
     let factor = SIDE / side;
     std::array::from_fn(|index| {
@@ -77,7 +77,7 @@ impl Sprites {
                 fields.next();
                 patterns
                     .get(name)
-                    .ok_or_else(|| format!("{id}: plantilla desconocida {name}"))?
+                    .ok_or_else(|| format!("{id}: unknown template {name}"))?
                     .clone()
             } else {
                 Pattern {
@@ -86,7 +86,7 @@ impl Sprites {
                 }
             };
             for entry in fields {
-                let invalid = || format!("{id}: color inválido {entry}");
+                let invalid = || format!("{id}: invalid color {entry}");
                 let (key, hex) = entry.split_once('=').ok_or_else(invalid)?;
                 if key.len() != 1
                     || key == "."
@@ -109,7 +109,7 @@ impl Sprites {
                     let line = lines.next().unwrap_or_default();
                     if line.len() != SIDE || !line.is_ascii() {
                         return Err(format!(
-                            "{id}: la fila {} debe tener {SIDE} símbolos ASCII",
+                            "{id}: row {} must contain {SIDE} ASCII symbols",
                             row + 1
                         ));
                     }
@@ -122,12 +122,12 @@ impl Sprites {
                     pixel.rgb = *pattern
                         .colors
                         .get(&key)
-                        .ok_or_else(|| format!("{id}: color sin definir '{}'", key as char))?;
+                        .ok_or_else(|| format!("{id}: undefined color '{}'", key as char))?;
                     pixel.alpha = 255;
                 }
             }
             if patterns.insert(id, pattern).is_some() {
-                return Err(format!("Sprite duplicado: {id}"));
+                return Err(format!("Duplicate sprite: {id}"));
             }
             sprites.insert(
                 id.to_owned(),

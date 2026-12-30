@@ -1,7 +1,7 @@
 use crate::shared::Pos;
 
-/// El centro lógico se conserva al redimensionar la ventana. El margen se
-/// recorta para que siempre quepa el sprite entero, incluso con zoom grande.
+/// Preserve the logical center when resizing. Clamp the margin so
+/// the entire sprite fits, even at high zoom levels.
 #[derive(Default)]
 pub struct Camera {
     center: Option<Pos>,
@@ -10,11 +10,11 @@ pub struct Camera {
 }
 
 impl Camera {
-    /// Ancho y alto en píxeles, tamaño en píxeles por casilla, margen en casillas.
+    /// Width and height in pixels, pixels per tile, margin in tiles.
     pub fn follow(&mut self, pos: Pos, width: i32, height: i32, size: i32, margin: i32) {
         let size = size.max(1);
         let x = (width - size).div_euclid(2);
-        // Alinear la primera fila con una celda completa evita clics ambiguos.
+        // Align the first row to a whole terminal cell to avoid ambiguous clicks.
         let y = (height - size).div_euclid(4) * 2;
         let mx = margin.max(0).min(x.max(0) / size);
         let my = margin.max(0).min(y.max(0) / size);
@@ -29,7 +29,7 @@ impl Camera {
         self.size = size;
     }
 
-    /// Esquina superior izquierda del sprite en píxeles.
+    /// Top-left corner of the sprite in pixels.
     pub fn screen(&self, p: Pos) -> (i32, i32) {
         let center = self.center.unwrap_or_default();
         let axis = |v: i32, c: i32, origin: i32| {
@@ -43,7 +43,7 @@ impl Camera {
         )
     }
 
-    /// Para el ratón, convertir antes la fila de terminal en píxeles (fila × 2).
+    /// For mouse input, first convert terminal rows to pixels (row × 2).
     pub fn world(&self, x: i32, y: i32) -> Pos {
         let center = self.center.unwrap_or_default();
         let axis = |v: i32, c: i32, origin: i32| {

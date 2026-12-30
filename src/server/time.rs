@@ -1,5 +1,5 @@
-//! El reloj solar puede saltar al dormir. Los plazos de la simulación
-//! (combate, hambre, hornos, cultivos) siempre usan el tick real.
+//! Sleeping can advance the solar clock. Simulation timers
+//! (combat, hunger, furnaces, crops) always use actual ticks.
 use super::{Game, Location, Zone};
 
 const DAWN: u16 = 6 * 60;
@@ -33,11 +33,11 @@ impl Game {
     pub(super) fn use_bed(&mut self, name: &str, bed: Location) {
         self.player_mut(name).spawn = bed;
         if bed.zone != Zone::Surface {
-            self.session(name).notice = Some("En cuevas la cama solo fija la reaparición".into());
+            self.session(name).notice = Some("Beds only set your spawn point in caves".into());
             return;
         }
         if !self.is_night() {
-            self.session(name).notice = Some("Podrás dormir cuando anochezca".into());
+            self.session(name).notice = Some("You can sleep after nightfall".into());
             return;
         }
         let session = self.session(name);
@@ -51,11 +51,11 @@ impl Game {
                 let p = &self.state.players[n];
                 if p.hp > 0 && p.loc.zone == Zone::Surface {
                     let hint = if s.sleeping {
-                        "Muévete para levantarte"
+                        "Move to get out of bed"
                     } else {
-                        "Usa una cama para saltar la noche"
+                        "Use a bed to skip the night"
                     };
-                    s.notice = Some(format!("Dormidos {asleep}/{total} · {hint}"));
+                    s.notice = Some(format!("Sleeping {asleep}/{total} · {hint}"));
                 }
             }
         }
@@ -83,7 +83,7 @@ impl Game {
         if !self.online.values().any(|s| s.sleeping) {
             return;
         }
-        // Una cama puede quedar bloqueada o desmontarse mientras esperamos.
+        // A bed can become blocked or be dismantled while players wait.
         let sleepers: Vec<_> = self
             .online
             .iter()
@@ -93,9 +93,9 @@ impl Game {
         for n in &sleepers {
             let bed = self.player(n).spawn;
             if !self.is_night() {
-                self.wake(n, "Ha amanecido");
+                self.wake(n, "Dawn has arrived");
             } else if !self.reachable(n, bed) || self.tile(bed).object.as_deref() != Some("bed") {
-                self.wake(n, "Ya no puedes usar la cama");
+                self.wake(n, "You can no longer use this bed");
             }
         }
         let (asleep, total) = self.sleep_count();
@@ -105,10 +105,10 @@ impl Game {
         let day = self.day_ticks();
         let now = self.solar_ticks() % day;
         let morning = (day * WAKE_HOUR).div_ceil(24);
-        // Tras medianoche el amanecer pertenece al día que ya ha empezado.
+        // After midnight, morning belongs to the day that has already started.
         self.state.skipped_ticks += (day + morning - now) % day;
         for n in sleepers {
-            self.wake(&n, "Has dormido hasta la mañana");
+            self.wake(&n, "You slept until morning");
         }
     }
 }

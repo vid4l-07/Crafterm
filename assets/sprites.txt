@@ -1,5 +1,5 @@
-; Paleta compartida. Cada cabecera puede reemplazar colores para ese sprite.
-; El punto indica transparencia. La luz incide desde la esquina superior izquierda.
+; Shared palette. Each header can override colors for that sprite.
+; A dot marks transparency. Light comes from the top left.
 palette X=1c2033 K=303349 V=514964 Z=736585 L=b3a3ba W=fff6d8
 palette D=193933 G=265245 H=3a7350 J=5a9853 N=99c557 P=d7e975
 palette B=452c39 M=774235 T=a3603d U=d38a4a Y=ffbc59 F=ffe38d
@@ -8,7 +8,7 @@ palette v=343650 o=50617a a=798ba4 i=a8bfd0 l=d9ebe4
 palette d=1a3954 b=1e5979 c=278ca2 h=45c8c0 j=92f6cf
 palette w=522e60 t=843f89 m=c768ac p=f99ec3 f=ffd1ce
 
-; Superficie. Las texturas de terreno son opacas para poder superponer suelos y objetos.
+; Surface. Opaque terrain textures allow floors and objects to be layered on top.
 grass g=79aa57 u=85b75c z=679d52
 gggggggg
 gggguggg
@@ -69,7 +69,7 @@ gggggzzg
 gugggggg
 gggggggg
 
-; Recolección
+; Harvesting
 tree
 ..DGGD..
 .DNNNJG.
@@ -190,7 +190,7 @@ exit
 .KUooUK.
 KoaaaaoK
 
-; Viajeros y fauna
+; Travelers and wildlife
 player
 .XXXXX..
 .XUYYTX.
@@ -281,7 +281,7 @@ TOM..M.M
 .MXTTXM.
 ..B..B..
 
-; Construcción
+; Building
 wall
 liiiivii
 aaaiivai
@@ -422,7 +422,7 @@ TTBMTBTT
 TUBTTBTU
 TTBTUBTT
 
-; Materiales y alimento
+; Materials and food
 wood
 ........
 ..BMMB..
@@ -573,7 +573,7 @@ arrow
 iUi.....
 i.......
 
-; Los filos comparten geometría. l = reflejo, i = metal y o = sombra.
+; Blades share geometry. l = highlight, i = metal, o = shadow.
 iron_sword
 ......Xl
 .....Xli

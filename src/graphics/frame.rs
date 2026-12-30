@@ -1,6 +1,6 @@
 use crate::shared::Rgb;
 
-/// Una etiqueta ocupa una columna y dos píxeles de alto.
+/// A label occupies one column and two pixels vertically.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub(super) struct Label {
     pub glyph: char,
@@ -8,7 +8,7 @@ pub(super) struct Label {
     pub bg: Rgb,
 }
 
-/// Superficie RGB con una capa de texto para la interfaz. No emite secuencias ANSI.
+/// RGB framebuffer with a UI text layer. Does not emit ANSI sequences.
 pub struct Frame {
     pub(super) width: usize,
     pub(super) rows: usize,
@@ -17,7 +17,7 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// Recibe las dimensiones en celdas de la terminal.
+    /// Dimensions are measured in terminal cells.
     pub fn new(width: usize, rows: usize) -> Self {
         Self {
             width,
@@ -54,8 +54,8 @@ impl Frame {
         }
     }
 
-    /// Interpola entre centros de casilla. Las muestras forman un cuadro
-    /// de 3 × 3, con la luz de esta casilla en [1][1].
+    /// Interpolate between tile centers. Samples form a 3 × 3 square,
+    /// with the current tile's light at [1][1].
     pub fn shade(&mut self, x: i32, y: i32, size: i32, samples: [[Rgb; 3]; 3]) {
         let center = samples[1][1];
         if center == [255; 3] && samples.iter().flatten().all(|c| *c == center) {
@@ -90,8 +90,8 @@ impl Frame {
         }
     }
 
-    /// Coordenadas en celdas. Usar caracteres de una columna. Se filtran
-    /// controles incluso para cadenas procedentes de un servidor remoto.
+    /// Cell coordinates. Use single-column characters. Filter control
+    /// characters, including in strings received from a remote server.
     pub fn text(&mut self, x: i32, row: i32, s: &str, fg: Rgb, bg: Rgb) {
         if row as usize >= self.rows || x >= self.width as i32 {
             return;
@@ -127,7 +127,7 @@ mod tests {
         frame.rect(-2, -2, 4, 3, [4, 5, 6]);
         assert_eq!(frame.pixels[..2], [[4, 5, 6]; 2]);
         assert_eq!(frame.pixels[2..], [[0; 3]; 14]);
-        frame.text(-1, 1, "ñé\x1b[A más", [3; 3], [2; 3]);
+        frame.text(-1, 1, "éé\x1b[A more", [3; 3], [2; 3]);
         assert_eq!(frame.labels[4].unwrap().glyph, 'é');
         assert_eq!(frame.labels[5].unwrap().glyph, ' ');
         frame.pixel(1, 3, [0; 3]);

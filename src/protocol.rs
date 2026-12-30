@@ -1,4 +1,4 @@
-//! Mensajes compartidos y transporte TCP con longitud explícita.
+//! Shared messages and length-prefixed TCP transport.
 use crate::{content::Inventory, shared::*};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
@@ -92,8 +92,8 @@ pub enum Reply {
     Map(Zone, Vec<(Pos, String)>),
 }
 
-/// Cada conexión mantiene sus propias lecturas y escrituras parciales.
-/// Un receptor lento se desconecta antes de acumular una cola ilimitada.
+/// Each connection tracks its own partial reads and writes.
+/// Disconnect slow receivers before the output queue grows without bound.
 pub struct Wire {
     stream: TcpStream,
     input: Vec<u8>,
@@ -117,7 +117,7 @@ impl Wire {
     pub fn send(&mut self, msg: &impl Serialize) -> io::Result<()> {
         let bytes = serde_json::to_vec(msg)?;
         if bytes.len() > MAX_UPDATE || self.output.len() + bytes.len() > MAX_UPDATE * 3 {
-            return Err(invalid("Cola de envío llena"));
+            return Err(invalid("Send queue full"));
         }
         self.output
             .extend_from_slice(&(bytes.len() as u32).to_be_bytes());
@@ -127,7 +127,7 @@ impl Wire {
     pub fn flush(&mut self) -> io::Result<()> {
         while self.written < self.output.len() {
             match self.stream.write(&self.output[self.written..]) {
-                Ok(0) => return Err(invalid("Canal cerrado")),
+                Ok(0) => return Err(invalid("Connection closed")),
                 Ok(n) => self.written += n,
                 Err(e) if e.kind() == ErrorKind::WouldBlock => return Ok(()),
                 Err(e) => return Err(e),
@@ -142,7 +142,7 @@ impl Wire {
             if self.input.len() >= 4 {
                 let len = u32::from_be_bytes(self.input[..4].try_into().unwrap()) as usize;
                 if len == 0 || len > max {
-                    return Err(invalid("Longitud incorrecta"));
+                    return Err(invalid("Invalid length"));
                 }
                 if self.input.len() >= len + 4 {
                     let msg = serde_json::from_slice(&self.input[4..4 + len])?;
@@ -152,7 +152,7 @@ impl Wire {
             }
             let mut buf = [0; 8192];
             match self.stream.read(&mut buf) {
-                Ok(0) => return Err(io::Error::new(ErrorKind::UnexpectedEof, "Conexión cerrada")),
+                Ok(0) => return Err(io::Error::new(ErrorKind::UnexpectedEof, "Connection closed")),
                 Ok(n) => self.input.extend_from_slice(&buf[..n]),
                 Err(e) if e.kind() == ErrorKind::WouldBlock => return Ok(None),
                 Err(e) => return Err(e),

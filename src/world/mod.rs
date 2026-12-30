@@ -1,5 +1,5 @@
-//! Solo terreno original. El servidor aplica las modificaciones persistentes
-//! aparte, de modo que expulsar un chunk no requiere escribirlo en disco.
+//! Original terrain only. The server applies persistent changes separately,
+//! so evicting a chunk does not require writing it to disk.
 mod cave;
 mod config;
 mod light;
@@ -91,8 +91,8 @@ fn tile(ground: &str, object: Option<&str>) -> Tile {
     }
 }
 
-// Mezcla SplitMix64 sobre coordenadas completas. Cada campo usa una sal
-// diferente para desacoplar, por ejemplo, humedad y distribución de árboles.
+// Mix full coordinates with SplitMix64. Each field uses a different salt
+// to decouple, for example, moisture from tree placement.
 fn hash(seed: u64, p: Pos, salt: u64) -> u64 {
     let xy = (u64::from(p.x as u32) << 32) | u64::from(p.y as u32);
     let mut z = xy ^ seed.wrapping_mul(0x9e3779b97f4a7c15) ^ salt.wrapping_mul(0xd1b54a32d192ed03);
@@ -105,7 +105,7 @@ fn random(seed: u64, p: Pos, salt: u64) -> f64 {
     (hash(seed, p, salt) >> 11) as f64 / (1_u64 << 53) as f64
 }
 
-// El orden léxico de BTreeMap preserva la selección entre ejecuciones.
+// BTreeMap's lexical order keeps selection stable across runs.
 fn select(weights: &BTreeMap<String, f64>, mut roll: f64) -> Option<&str> {
     for (id, probability) in weights {
         if roll < *probability {

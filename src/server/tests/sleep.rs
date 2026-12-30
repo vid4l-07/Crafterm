@@ -9,12 +9,12 @@ fn sleep_skips_to_morning_without_advancing_simulation_timers() {
         let period = g.state.rules.day_seconds * g.state.rules.hz;
         let now = period * (if hour < 8 { hour + 24 } else { hour }) / 24 - period * 34 / 100;
         g.state.tick = now;
-        g.session("Sol").attack = now + 5;
+        g.session("Sun").attack = now + 5;
         let mut view = View::default();
-        let before = view.update(&mut g, "Sol").unwrap().status.unwrap();
+        let before = view.update(&mut g, "Sun").unwrap().status.unwrap();
         assert_eq!(before.minute, hour as u16 * 60);
-        g.act("Sol", Action::Use(bed.pos)).unwrap();
-        let after = view.update(&mut g, "Sol").unwrap().status.unwrap();
+        g.act("Sun", Action::Use(bed.pos)).unwrap();
+        let after = view.update(&mut g, "Sun").unwrap().status.unwrap();
         assert_eq!(after.spawn, bed);
         assert_eq!(after.day, expected_day);
         if (6..18).contains(&hour) {
@@ -24,12 +24,12 @@ fn sleep_skips_to_morning_without_advancing_simulation_timers() {
             assert_eq!(g.light_at(bed.at(Pos::new(6, 0))), [255; 3]);
         }
         assert_eq!(g.state.tick, now);
-        assert_eq!(g.online["Sol"].attack, now + 5);
+        assert_eq!(g.online["Sun"].attack, now + 5);
         let saved = serde_json::to_string(&g.state).unwrap();
         let mut restored = Game::new(serde_json::from_str(&saved).unwrap(), false).unwrap();
-        restored.join("Sol").unwrap();
+        restored.join("Sun").unwrap();
         let loaded = View::default()
-            .update(&mut restored, "Sol")
+            .update(&mut restored, "Sun")
             .unwrap()
             .status
             .unwrap();
@@ -42,7 +42,7 @@ fn sleep_skips_to_morning_without_advancing_simulation_timers() {
 
 fn night_with_two_players() -> Game {
     let mut g = game();
-    g.join("Luna").unwrap();
+    g.join("Moon").unwrap();
     g.state.tick = g.state.rules.day_seconds * g.state.rules.hz / 2;
     for x in [-1, 1] {
         g.edit(Location::default().at(Pos::new(x, 0))).tile.object = Some("bed".into());
@@ -54,18 +54,18 @@ fn night_with_two_players() -> Game {
 fn everyone_on_surface_must_sleep_and_can_get_up() {
     let mut g = night_with_two_players();
     let before = g.clock();
-    let sol = Pos::new(1, 0);
-    let luna = Pos::new(-1, 0);
-    g.act("Sol", Action::Use(sol)).unwrap();
+    let sun = Pos::new(1, 0);
+    let moon = Pos::new(-1, 0);
+    g.act("Sun", Action::Use(sun)).unwrap();
     assert_eq!(g.clock(), before);
-    assert!(g.online["Luna"].notice.as_deref().unwrap().contains("1/2"));
-    g.act("Sol", Action::Move(0, -1)).unwrap();
-    g.act("Luna", Action::Use(luna)).unwrap();
-    assert!(!g.online["Sol"].sleeping);
+    assert!(g.online["Moon"].notice.as_deref().unwrap().contains("1/2"));
+    g.act("Sun", Action::Move(0, -1)).unwrap();
+    g.act("Moon", Action::Use(moon)).unwrap();
+    assert!(!g.online["Sun"].sleeping);
     assert_eq!(g.clock(), before);
-    g.act("Sol", Action::Use(sol)).unwrap();
+    g.act("Sun", Action::Use(sun)).unwrap();
     assert_eq!(g.clock(), (2, 480));
-    for name in ["Sol", "Luna"] {
+    for name in ["Sun", "Moon"] {
         assert!(!g.online[name].sleeping);
         let status = View::default()
             .update(&mut g, name)
@@ -80,27 +80,27 @@ fn everyone_on_surface_must_sleep_and_can_get_up() {
 fn lost_bed_damage_and_sunrise_cancel_pending_sleep() {
     let mut g = night_with_two_players();
     let bed = Location::default().at(Pos::new(1, 0));
-    g.act("Sol", Action::Use(bed.pos)).unwrap();
-    g.damage("Sol", 1, false);
-    assert!(!g.online["Sol"].sleeping);
-    g.act("Sol", Action::Use(bed.pos)).unwrap();
+    g.act("Sun", Action::Use(bed.pos)).unwrap();
+    g.damage("Sun", 1, false);
+    assert!(!g.online["Sun"].sleeping);
+    g.act("Sun", Action::Use(bed.pos)).unwrap();
     g.edit(bed).tile.object = None;
     g.tick();
-    assert!(!g.online["Sol"].sleeping);
-    g.act("Luna", Action::Use(Pos::new(-1, 0))).unwrap();
+    assert!(!g.online["Sun"].sleeping);
+    g.act("Moon", Action::Use(Pos::new(-1, 0))).unwrap();
     let day = g.state.rules.hz * g.state.rules.day_seconds;
     g.state.tick = day * 91 / 100 - 1;
     g.tick();
     assert_eq!(g.clock(), (2, 360));
-    assert!(!g.online["Luna"].sleeping);
+    assert!(!g.online["Moon"].sleeping);
     assert_eq!(g.state.skipped_ticks, 0);
 }
 
 #[test]
 fn disconnected_dead_and_underground_players_do_not_block_sleep() {
     let mut g = night_with_two_players();
-    g.act("Sol", Action::Use(Pos::new(1, 0))).unwrap();
-    g.leave("Luna");
+    g.act("Sun", Action::Use(Pos::new(1, 0))).unwrap();
+    g.leave("Moon");
     g.tick();
     assert_eq!(g.clock(), (2, 480));
 
@@ -110,15 +110,15 @@ fn disconnected_dead_and_underground_players_do_not_block_sleep() {
         zone: cave,
         pos: Pos::new(31, 32),
     };
-    g.player_mut("Luna").loc = bed;
+    g.player_mut("Moon").loc = bed;
     g.edit(bed).tile.object = Some("bed".into());
-    g.act("Luna", Action::Use(bed.pos)).unwrap();
-    assert_eq!(g.player("Luna").spawn, bed);
-    assert!(!g.online["Luna"].sleeping);
+    g.act("Moon", Action::Use(bed.pos)).unwrap();
+    assert_eq!(g.player("Moon").spawn, bed);
+    assert!(!g.online["Moon"].sleeping);
     assert_eq!(g.state.skipped_ticks, 0);
-    g.join("Mar").unwrap();
-    g.damage("Mar", 100, true);
-    g.act("Sol", Action::Use(Pos::new(1, 0))).unwrap();
+    g.join("Sea").unwrap();
+    g.damage("Sea", 100, true);
+    g.act("Sun", Action::Use(Pos::new(1, 0))).unwrap();
     assert_eq!(g.clock(), (2, 480));
 }
 

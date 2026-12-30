@@ -1,5 +1,5 @@
-//! Catálogo compartido por la simulación y la interfaz.
-//! Los identificadores son claves estables del guardado y del protocolo.
+//! Content catalog shared by the simulation and UI.
+//! Identifiers are stable keys in saves and protocol messages.
 
 mod inventory;
 
@@ -59,16 +59,16 @@ pub struct Block {
     pub name: String,
     pub solid: bool,
     pub opaque: bool,
-    /// Las vetas forman parte de la pared en cuevas y son rocas sueltas en superficie.
+    /// Ore veins are embedded in cave walls and form standalone rocks on the surface.
     pub opaque_in_caves: bool,
-    /// Construcción fija cuyo aspecto puede recordar cada jugador.
+    /// A fixed structure whose appearance each player can remember.
     pub structure: bool,
     pub tool: String,
     pub tier: u16,
-    /// El valor cero indica un bloque permanente.
+    /// Zero marks an indestructible block.
     pub seconds: f32,
     pub drops: Vec<(String, u16)>,
-    /// Permite observar desde el bloque las casillas alcanzadas por su luz.
+    /// Reveals tiles reached by this block's light, using it as a viewpoint.
     pub grants_vision: bool,
     pub light: Option<Glow>,
 }
@@ -153,7 +153,7 @@ impl Data {
                     .as_ref()
                     .is_some_and(|block| !self.blocks.contains_key(block))
             {
-                return Err(format!("Objeto incorrecto en items.json: {id}"));
+                return Err(format!("Invalid item in items.json: {id}"));
             }
         }
         for (id, block) in &self.blocks {
@@ -172,7 +172,7 @@ impl Data {
                     !(0.1..=32.0).contains(&light.radius) || !(0.0..=8.0).contains(&light.intensity)
                 })
             {
-                return Err(format!("Bloque incorrecto en blocks.json: {id}"));
+                return Err(format!("Invalid block in blocks.json: {id}"));
             }
         }
         for (id, mob) in &self.mobs {
@@ -185,11 +185,11 @@ impl Data {
                 || !(0.01..=20.0).contains(&mob.speed)
                 || !mob.drops.iter().all(valid_stack)
             {
-                return Err(format!("Criatura incorrecta en mobs.json: {id}"));
+                return Err(format!("Invalid creature in mobs.json: {id}"));
             }
         }
         if self.recipes.is_empty() {
-            return Err("Se necesita al menos una receta".into());
+            return Err("At least one recipe is required".into());
         }
         for recipe in &self.recipes {
             if !valid_stack(&recipe.out)
@@ -203,10 +203,7 @@ impl Data {
                     .as_ref()
                     .is_some_and(|id| !self.blocks.contains_key(id))
             {
-                return Err(format!(
-                    "Receta incorrecta en recipes.json: {}",
-                    recipe.out.0
-                ));
+                return Err(format!("Invalid recipe in recipes.json: {}", recipe.out.0));
             }
         }
         Ok(())

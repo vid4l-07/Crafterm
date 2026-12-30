@@ -72,71 +72,71 @@ impl Menu {
     }
     fn rows(&self, c: &Settings) -> (&'static str, Vec<String>) {
         let password = format!(
-            "Clave   {}",
+            "Password  {}",
             if self.password.is_empty() {
-                "opcional".into()
+                "optional".into()
             } else {
                 "*".repeat(self.password.chars().count())
             }
         );
-        let player = format!("Nombre  {}", c.name);
-        let pvp = format!("PvP     {}", if c.pvp { "sí" } else { "no" });
-        let port = format!("Puerto  {}", c.port);
+        let player = format!("Name    {}", c.name);
+        let pvp = format!("PvP     {}", if c.pvp { "yes" } else { "no" });
+        let port = format!("Port    {}", c.port);
         match self.page {
             Page::Home => (
-                "SUPERVIVENCIA",
+                "SURVIVAL",
                 [
-                    "Un jugador",
-                    "Alojar en LAN",
-                    "Conexión directa",
-                    "Buscar en LAN",
-                    "Configuración",
-                    "Salir",
+                    "Single player",
+                    "Host LAN game",
+                    "Direct connection",
+                    "Find LAN games",
+                    "Settings",
+                    "Exit",
                 ]
                 .map(str::to_string)
                 .to_vec(),
             ),
             Page::Worlds => (
                 if self.hosting {
-                    "ALOJAR EN LAN"
+                    "HOST LAN GAME"
                 } else {
-                    "TUS MUNDOS"
+                    "YOUR WORLDS"
                 },
-                std::iter::once("+ Crear mundo".into())
+                std::iter::once("+ Create world".into())
                     .chain(self.worlds.clone())
                     .collect(),
             ),
             Page::New => (
-                "NUEVO MUNDO",
+                "NEW WORLD",
                 vec![
-                    format!("Mundo   {}", self.world),
+                    format!("World   {}", self.world),
                     format!(
-                        "Semilla {}",
+                        "Seed    {}",
                         if self.seed.is_empty() {
-                            "aleatoria"
+                            "random"
                         } else {
                             &self.seed
                         }
                     ),
-                    "Crear y jugar".into(),
+                    "Create and play".into(),
                 ],
             ),
             Page::Join => (
-                "CONECTAR",
+                "CONNECT",
                 vec![
-                    format!("Destino {}", self.address),
+                    format!("Address {}", self.address),
                     player,
                     password,
-                    "Entrar".into(),
+                    "Join".into(),
                 ],
             ),
             Page::Host => (
-                "ABRIR PARTIDA",
-                vec![port, password, pvp, format!("Alojar {}", self.world)],
+                "HOST GAME",
+                vec![port, password, pvp, format!("Host {}", self.world)],
             ),
             Page::Lan => (
-                "BUSCANDO EN LAN",
-                std::iter::once("Conexión directa".into())
+                "SCANNING LAN",
+                std::iter::once("Direct connection".into())
                     .chain(
                         self.browser
                             .iter()
@@ -145,15 +145,15 @@ impl Menu {
                     .collect(),
             ),
             Page::Settings => (
-                "CONFIGURACIÓN",
+                "SETTINGS",
                 vec![
                     player,
                     format!("FPS     {}", c.fps),
                     format!("Zoom    {} px", c.zoom),
-                    format!("Margen  {}", c.margin),
+                    format!("Margin  {}", c.margin),
                     port,
                     pvp,
-                    "Guardar y volver".into(),
+                    "Save and return".into(),
                 ],
             ),
         }
@@ -220,7 +220,7 @@ impl Menu {
             }
             (Page::New, 2) => {
                 if !safe_name(&self.world) || crate::path(&self.world).try_exists()? {
-                    return Err(io::Error::other("Nombre no válido o ya utilizado"));
+                    return Err(io::Error::other("Invalid name or name already in use"));
                 }
                 return self.start(c);
             }
@@ -252,7 +252,7 @@ impl Menu {
             }
             (Page::Settings, 3) if matches!(v, Some(0..=10)) => c.margin = v.unwrap() as i32,
             _ => {
-                self.message = "Valor inválido".into();
+                self.message = "Invalid value".into();
                 return Ok(());
             }
         }
@@ -367,9 +367,9 @@ impl Menu {
         }
         s.bar(0, s.h - 2, s.w, 2, INK);
         let hint = if self.edit.is_some() {
-            "Escribe el valor · Intro acepta · Esc cancela"
+            "Type a value · Enter confirms · Esc cancels"
         } else {
-            "↑ ↓ Elegir   Intro Aceptar   Esc Volver"
+            "↑ ↓ Select   Enter Confirm   Esc Back"
         };
         s.center(s.h - 2, hint, FAINT, INK);
         let msg = if self.message.is_empty() {
@@ -413,7 +413,7 @@ fn skyline(s: &mut Screen, top: i32) {
     }
     s.sprite("player", s.w / 2 - 11, h - 13, 8, WHITE);
     s.sprite("fire", s.w / 2 + 2, h - 13, 8, WHITE);
-    // El título completo también debe caber en la ventana mínima de 64 columnas.
+    // The full title must also fit the minimum 64-column window.
     let letters = [
         [14, 17, 17, 17, 14], // O
         [17, 17, 17, 17, 14], // U

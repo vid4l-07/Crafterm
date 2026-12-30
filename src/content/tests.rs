@@ -163,6 +163,6 @@ fn atlas_covers_all_visible_content() {
         .chain(data.blocks.keys())
         .chain(data.mobs.keys())
     {
-        assert!(sprites.contains(id), "No hay sprite para {id}");
+        assert!(sprites.contains(id), "Missing sprite for {id}");
     }
 }

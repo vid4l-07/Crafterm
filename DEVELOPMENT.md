@@ -1,138 +1,139 @@
-# Desarrollo de Out of Bounds
+# Out of Bounds development
 
-## Punto de entrada
+## Entry points
 
-El paquete `out-of-bounds` tiene una biblioteca y un binario. Ambos se compilan en el mismo workspace de Cargo. La biblioteca exporta los tipos compartidos, el catálogo, el protocolo, la simulación y las primitivas gráficas. El binario contiene los argumentos, el cliente y la interfaz. Esta división permite probar `Game` y `Server` sin abrir una terminal ni duplicar reglas.
+The `out-of-bounds` package contains a library and a binary, built in the same Cargo workspace. The library exports shared types, the content catalog, protocol, simulation, and graphics primitives. The binary contains command-line handling, the client, and the UI. This split lets tests exercise `Game` and `Server` without opening a terminal or duplicating rules.
 
-Para seguir una acción concreta empieza por [Play::key](src/client/play.rs), abre [Action](src/protocol.rs), localiza su rama en [Game::act](src/server/actions.rs) y mira cómo [View::update](src/server/view.rs) publica el resultado. Para cambiar el contenido empieza por [assets](assets/).
+To follow an action, start at [Play::key](src/client/play.rs), inspect [Action](src/protocol.rs), find its branch in [Game::act](src/server/actions.rs), and see how [View::update](src/server/view.rs) publishes the result. To change content, start in [assets](assets/).
 
-| Ruta | Responsabilidad |
+| Path | Responsibility |
 |---|---|
-| `src/main.rs` | Señales, argumentos, semilla aleatoria, ruta del mundo, arranque |
-| `src/shared.rs` | Coordenadas, zonas, capas de terreno y validación de nombres y texto |
-| `src/protocol.rs` | Contrato de mensajes, límites y transporte TCP `Wire` |
-| `src/content/mod.rs` | Tipos del catálogo y carga y validación de JSON |
-| `src/content/inventory.rs` | Pilas, huecos, traslados, consumo y fabricación |
-| `src/world/mod.rs`, `config.rs` | Parámetros, cachés, mezcla de semilla y coordenadas |
-| `src/world/surface.rs`, `cave.rs` | Generación de la superficie y de cada cueva |
-| `src/world/light.rs` | Visibilidad, fuentes de luz, atenuación, color del cielo |
-| `src/server/mod.rs` | Estado vivo, sesiones, colisiones y supervivencia |
-| `src/server/time.rs` | Reloj solar, uso de camas y coordinación del descanso |
-| `src/server/actions.rs` | Movimiento, uso, construcción, minería, inventarios y producción |
-| `src/server/creatures.rs`, `combat.rs` | Aparición, decisiones, rutas, ataques, daño, muerte y proyectiles |
-| `src/server/network.rs`, `view.rs` | Bucle fijo, clientes, descubrimiento y deltas por observador |
-| `src/server/save.rs` | Esquema de partida, validaciones y escritura atómica |
-| `src/client/mod.rs`, `menu.rs` | Ajustes, bucle de presentación, menús de inicio y formularios |
-| `src/client/link.rs`, `play.rs` | Servidor en hilo local, búsqueda LAN, eventos y réplica del jugador |
-| `src/client/scene.rs`, `panels.rs` | Capas visibles, HUD, inventario, mapa, chat, pausa y muerte |
-| `src/graphics/` | `frame.rs` para píxeles y etiquetas, `sprites.rs` para el atlas, `camera.rs` para las transformaciones y `terminal.rs` para ANSI |
-| `tests/` | Escenarios de integración de supervivencia y red |
+| `src/main.rs` | Signals, arguments, random seeds, world paths, startup |
+| `src/shared.rs` | Coordinates, zones, terrain layers, name and text validation |
+| `src/protocol.rs` | Message contract, limits, and `Wire` TCP transport |
+| `src/content/mod.rs` | Catalog types, JSON loading, validation |
+| `src/content/inventory.rs` | Stacks, slots, transfers, consumption, crafting |
+| `src/world/mod.rs`, `config.rs` | Parameters, caches, seed and coordinate mixing |
+| `src/world/surface.rs`, `cave.rs` | Surface and cave generation |
+| `src/world/light.rs` | Visibility, light sources, attenuation, sky color |
+| `src/server/mod.rs` | Live state, sessions, collisions, survival |
+| `src/server/time.rs` | Solar clock, bed interactions, coordinated sleep |
+| `src/server/actions.rs` | Movement, interactions, building, mining, inventory, production |
+| `src/server/creatures.rs`, `combat.rs` | Spawning, decisions, paths, attacks, damage, death, projectiles |
+| `src/server/network.rs`, `view.rs` | Fixed simulation loop, clients, discovery, per-observer deltas |
+| `src/server/save.rs` | Save schema, validation, atomic writes |
+| `src/client/mod.rs`, `menu.rs` | Settings, presentation loop, startup menus, forms |
+| `src/client/link.rs`, `play.rs` | Local server thread, LAN discovery, events, client replica |
+| `src/client/scene.rs`, `panels.rs` | Visible layers, HUD, inventory, map, chat, pause, death |
+| `src/graphics/` | Pixels and labels in `frame.rs`, atlas in `sprites.rs`, coordinate transforms in `camera.rs`, ANSI output in `terminal.rs` |
+| `tests/` | Survival and networking integration scenarios |
+| `es/` | Preserved Spanish reference documents |
 
-## Ejecución y autoridad
+## Execution and authority
 
-`main` registra SIGINT, SIGTERM y SIGHUP en una bandera atómica. Con `--server` crea un servidor independiente. Sin argumentos carga los ajustes, entra en la pantalla alternativa y abre el menú. Crear o cargar construye `Options`, obtiene el bloqueo del mundo y abre el servidor. El modo individual usa `127.0.0.1:0`, que deja al sistema elegir un puerto. Alojar escucha en todas las interfaces IPv4. En ambos casos `Link::start` conserva el hilo del servidor y conecta el cliente por loopback. `Link::join` permite conectarse directamente a otro equipo.
+`main` registers SIGINT, SIGTERM, and SIGHUP with an atomic flag. `--server` starts an independent server. Without arguments, startup loads settings, enters the alternate screen, and opens the menu. Creating or loading a world builds `Options`, acquires the world lock, and starts the server. Single player uses `127.0.0.1:0`, letting the OS choose a port. Hosting listens on all IPv4 interfaces. In both cases, `Link::start` owns the server thread and connects the client through loopback. `Link::join` connects directly to another machine.
 
-`--demo` entra directamente en `Play` con los ajustes integrados y `Link::demo`. Usa el mismo servidor individual en loopback con una semilla nueva y `Options::path = None`. Sin ruta, el servidor omite la creación del directorio y del bloqueo, la carga, el guardado inicial, los autoguardados y el guardado final. Al salir de la partida el cliente cierra el hilo y termina el proceso.
+`--demo` enters `Play` directly with embedded defaults and `Link::demo`. It runs the same single-player loopback server with a new seed and `Options::path = None`. Without a path, the server skips directory and lock creation, loading, initial saving, autosaves, and final saving. Leaving the game stops the thread and exits the process.
 
-### Servidor
+### Server
 
-Un solo hilo escribe `Game`. El servidor usa sockets no bloqueantes y un plazo periódico calculado con `Instant`. Cada paso de `Server::run_loop` hace lo siguiente.
+One thread writes `Game`. The server uses nonblocking sockets and a periodic deadline based on `Instant`. Each step of `Server::run_loop`:
 
-1. Atiende consultas UDP y acepta conexiones TCP pendientes.
-2. Lee un máximo de ocho mensajes por conexión. Antes de aceptar acciones exige un saludo válido. Cada acción se valida contra el estado resultante de las anteriores. Dos jugadores que toman una misma pila se procesan secuencialmente.
-3. Ejecuta `Game::tick` salvo pausa individual. Avanza hambre, regeneración y trabajos de minería. Una vez por segundo revisa cachés, hornos y cultivos. Actualiza criaturas y proyectiles.
-4. Distribuye el chat y calcula una vista por conexión. Guarda al vencer el intervalo de autoguardado y duerme hasta el paso siguiente. Si se retrasa evita acumular una ráfaga de pasos.
-5. Al recibir la señal de salida guarda el mundo. Si falla el bucle también intenta guardarlo antes de devolver el error.
+1. Handles UDP queries and accepts pending TCP connections.
+2. Reads at most eight messages per connection. Actions require a valid handshake. Each action is checked against the result of earlier actions. Two players trying to take the same stack are processed sequentially.
+3. Runs `Game::tick` unless single player is paused. Advances hunger, regeneration, and mining jobs. Checks caches, furnaces, and crops once per second. Updates creatures and projectiles.
+4. Distributes chat and builds a view for each connection. Saves when the autosave interval expires and sleeps until the next step. If delayed, it avoids accumulating a burst of catch-up steps.
+5. Saves when the shutdown flag is set. If the loop fails, it also attempts to save before returning the error.
 
-El periodo normal es 50 ms. Todas las duraciones de juego se convierten en ticks. En modo dedicado el reloj y los procesos de producción avanzan aunque no haya jugadores conectados. Los personajes desconectados no reciben ataques ni pierden comida.
+The default period is 50 ms. Gameplay durations are converted to ticks. Dedicated servers advance time and production even without connected players. Disconnected characters do not take damage or lose food.
 
-### Cliente
+### Client
 
-`client::run` consulta las dimensiones, reutiliza el framebuffer, recoge eventos pendientes y limita los FPS con un descanso. `Play::frame` consume mensajes, ajusta el rectángulo solicitado, actualiza la cámara y procesa el teclado y el ratón. Después dibuja el mundo, las entidades, el HUD y el panel activo. `Terminal::draw` envía las diferencias.
+`client::run` reads terminal dimensions, reuses the framebuffer, drains pending events, and sleeps to limit FPS. `Play::frame` consumes messages, adjusts the requested rectangle, updates the camera, and processes keyboard and mouse input. It then draws the world, actors, HUD, and active panel. `Terminal::draw` sends only differences.
 
-En Kitty se solicitan eventos de pulsación, repetición y liberación y los símbolos alternativos del teclado. Con el zoom asignado a `+`, también se acepta `=` si está libre. `Play::held` combina direcciones. En otras terminales se admiten pasos individuales, repetición y teclas diagonales. Los atajos del mundo proceden de `settings.json`. La navegación de los paneles se define en `panels.rs`.
+Kitty receives requests for key press, repeat, release, and alternate key symbols. When zoom is bound to `+`, `=` also works if unassigned. `Play::held` combines directions. Other terminals support individual steps, key repeat, and diagonal keys. World shortcuts come from `settings.json`. Panel navigation is defined in `panels.rs`.
 
-**Ejemplo de extremo a extremo.** Al pulsar V con una antorcha seleccionada, el cliente calcula la casilla apuntada y envía `Request::Act(Action::Place(pos))`. La sesión identifica al jugador. El servidor obtiene por sí mismo la zona, la posición, el índice equipado y la pila. `place` comprueba distancia, oclusión, capa, ocupación y material. Consume una unidad e inserta el bloque en `Save::changes`. La revisión invalida las vistas. Cada `View` calcula la iluminación y decide qué información puede ver su jugador. Los clientes aplican el cambio recibido y dibujan la casilla en la nueva luz.
+**End-to-end example.** Pressing V with a torch selected makes the client calculate the target tile and send `Request::Act(Action::Place(pos))`. The session identifies the player. The server independently obtains the zone, position, selected index, and stack. `place` checks distance, occlusion, layer, occupancy, and materials. It consumes one item and inserts the block into `Save::changes`. The revision invalidates views. Each `View` calculates lighting and decides what its player can see. Clients apply the update and draw the tile under its new lighting.
 
-## Espacio, generación y persistencia
+## Space, generation, and persistence
 
-`Pos` contiene dos `i32`. X crece a la derecha, Y hacia abajo. `Location` combina una posición con `Zone::Surface` o `Zone::Cave(entrada)`. La entrada se identifica por sus coordenadas en superficie. Dos cuevas pueden tener la misma coordenada interior sin compartir objetos. Las distancias de interacción son euclídeas y se comprueba la zona antes de actuar.
+`Pos` contains two `i32` values. X increases rightward; Y increases downward. `Location` combines a position with `Zone::Surface` or `Zone::Cave(entrance)`. Surface coordinates identify each entrance. Two caves can share interior coordinates without sharing objects. Interaction distances are Euclidean, and actions check the zone first.
 
-Las capas de `Tile` son `ground`, `floor` y `object`. Los objetos caídos se indexan por separado en `Save::drops`. Jugadores, criaturas y proyectiles tienen su propia ubicación. Una antorcha sobre tablones ocupa `object`. Al desmontarla los tablones siguen en `floor`. La siguiente extracción retira ese suelo y reaparece el terreno base. El agua bloquea el paso si carece de suelo.
+`Tile` has `ground`, `floor`, and `object` layers. Dropped items are indexed separately in `Save::drops`. Players, creatures, and projectiles have their own locations. A torch on a wooden floor occupies `object`. Removing it leaves `floor` intact. The next mining operation removes that floor and reveals the base terrain. Water blocks movement unless covered by a floor.
 
-### Superficie
+### Surface
 
-`World::tile` calcula la clave del chunk con `div_euclid` y el índice interno con `rem_euclid`. Para tamaño 16, X = −1 pertenece al chunk −1, columna 15. Los chunks se materializan al consultarlos. Una vez por segundo `World::retain` conserva los que están a distancia configurada de algún jugador de superficie y las cuevas que siguen ocupadas. Los parámetros por defecto son 16 casillas por lado y distancia de retención 3 en cada eje.
+`World::tile` computes chunk keys with `div_euclid` and local indices with `rem_euclid`. With size 16, X = −1 belongs to chunk −1, column 15. Chunks materialize on demand. Once per second, `World::retain` keeps chunks within the configured distance of any surface player, and caves that remain occupied. Defaults are 16 tiles per side and a retention distance of 3 on each axis.
 
-El generador mezcla semilla, coordenadas mundiales y una constante distinta para cada campo. Interpola ruido de valor a dos escalas para altura, humedad y ríos. Las zonas de altura baja forman lagos y una banda alrededor de una isolínea forma los ríos. Cada bioma tiene un centro de altura y humedad. Se elige el más cercano con una pequeña perturbación en los bordes. Los recursos usan un muestreo independiente y las claves de un `BTreeMap` dan orden estable a las probabilidades.
+The generator mixes the seed, world coordinates, and a distinct constant per field. It interpolates value noise at two scales for elevation, moisture, and rivers. Low-elevation areas form lakes, while a band around an isoline forms rivers. Each biome has an elevation and moisture center. Selection uses the nearest center, with small perturbations at the boundaries. Resources use independent sampling, and `BTreeMap` keys give probabilities a stable order.
 
-Hay una excepción intencionada junto a `(0,0)`. `surface::generate_tile` prepara materiales iniciales y un paso despejado hasta `(12,0)`. El resto de entradas se distribuye con `entrance_probability`. Cambiar el tamaño de chunk conserva las muestras del ruido porque se evalúan en coordenadas mundiales.
+There is an intentional exception near `(0, 0)`: `surface::generate_tile` provides starting materials and a clear route to `(12, 0)`. Other entrances use `entrance_probability`. Changing chunk size preserves noise samples because evaluation uses world coordinates.
 
-### Cavernas
+### Caves
 
-`Cave::generate` deriva la semilla de la entrada, sortea paredes, conserva un borde de roca madre y ejecuta el autómata en dos buffers. Por defecto son 63 × 63 celdas, 46 % de paredes iniciales y cinco iteraciones. Una celda queda abierta si hay al menos cinco abiertas en la ventana 3 × 3, incluyéndose a sí misma. El generador despeja la sala central, identifica regiones por cuatro vecinos, rellena islas pequeñas y abre corredores hasta las restantes.
+`Cave::generate` derives a seed from the entrance, samples walls, keeps a bedrock boundary, and runs a cellular automaton with two buffers. Defaults are 63 × 63 cells, 46% initial walls, and five iterations. A cell becomes open when at least five cells in its 3 × 3 neighborhood, including itself, are open. The generator clears a central room, labels regions using four neighbors, fills small islands, and carves corridors to the remaining regions.
 
-La salida se coloca en el centro. Las vetas se sortean en paredes contiguas a espacio transitable. Si está habilitado el cristal y el sorteo falla, se garantiza una veta. Los enemigos se incorporan durante la simulación según el terreno `cave` y la luz. El exterior devuelve roca madre. No hay un subsuelo continuo ni cofres de botín generados.
+The exit is placed at the center. Ore is sampled in walls adjacent to walkable space. When crystal is enabled but sampling produces none, one vein is guaranteed. Enemies spawn during simulation according to the `cave` ground and lighting. Out-of-bounds tiles return bedrock. There is no continuous underground layer or generated loot chest.
 
-### Guardados
+### Saves
 
-La caché de `World` contiene el terreno original. `Game::tile` busca primero en `Save::changes` y `edit` copia la casilla generada en la primera modificación. Utiliza `edit` al cambiar geometría para invalidar la iluminación. El guardado omite los chunks generados intactos.
+The `World` cache holds original terrain. `Game::tile` checks `Save::changes` first, and `edit` copies a generated tile on its first modification. Use `edit` when changing geometry to invalidate lighting. Saves omit untouched generated chunks.
 
-El JSON de formato 1 contiene `format`, `seed`, `tick`, `skipped_ticks`, `generation`, `rules`, `players`, `changes`, `drops` y `mobs`. Los mapas de coordenadas se serializan como listas de pares mediante `save::spatial`. Cada `Change` guarda la casilla completa y opcionalmente inventario del cofre, tick de maduración o par de fin de fundición y producto. El campo opcional `known_as` registra el último aspecto de la construcción que conoce cada jugador. Se inicia vacío en partidas antiguas y se borra al desmontar el bloque. El jugador conserva su zona, posición, aparición, última muerte, equipo, selección, vida, comida y mapa explorado.
+Format 1 JSON contains `format`, `seed`, `tick`, `skipped_ticks`, `generation`, `rules`, `players`, `changes`, `drops`, and `mobs`. Coordinate maps serialize as lists of pairs through `save::spatial`. Each `Change` stores the complete tile and optionally a chest inventory, maturation tick, or smelting completion tick and output. Optional `known_as` records each player's last known appearance of a structure. It starts empty in older saves and is cleared when the block is dismantled. Player state includes zone, position, spawn point, last death, equipment, selection, health, food, and explored map.
 
-La sesión, las conexiones, el chat, los proyectiles y una extracción sin terminar son transitorios. Los encuentros a más de 40 casillas de todos los jugadores activos pueden desaparecer en el siguiente ciclo de aparición. Los objetos que soltaron permanecen.
+Sessions, connections, chat, projectiles, and unfinished mining are transient. Encounters more than 40 tiles from all active players can disappear during the next spawn cycle. Their dropped items remain.
 
-En mundos persistentes, `Server::bind` mantiene un bloqueo de archivo separado durante la sesión. `Save::store` escribe un temporal en el mismo directorio, vacía el buffer, sincroniza el archivo, lo renombra y sincroniza el directorio. Se rechazan versiones incompatibles y referencias desconocidas al catálogo. Antes de retirar IDs o cambiar el esquema conserva copias y añade una migración explícita. Los mundos guardan parámetros, pero usan los algoritmos y el catálogo del ejecutable actual.
+For persistent worlds, `Server::bind` holds a separate file lock throughout the session. `Save::store` writes a temporary file in the same directory, flushes the buffer, syncs the file, renames it, and syncs the directory. Incompatible versions and unknown catalog references are rejected. Before removing IDs or changing the schema, keep backups and add an explicit migration. Worlds store parameters but use the current executable's algorithms and catalog.
 
-## Simulación
+## Simulation
 
-**Reloj y camas.** `Game::clock` y `Game::phase` comparten la misma hora solar. Suman a `Save::tick` el desplazamiento inicial del 34 % del día y `Save::skipped_ticks`, que por defecto vale cero en partidas antiguas. Los plazos de la simulación siguen usando solo `tick`. Entre las 18:00 y las 06:00, `use_bed` marca la sesión como dormida tras validar distancia y visión. `check_sleep` revisa que siga disponible la cama y que todos los jugadores vivos conectados en superficie duerman. Entonces añade a `skipped_ticks` el tiempo que falta hasta las próximas 08:00 y los despierta. Tras medianoche conserva el número de día. La espera es transitoria y los mensajes llegan mediante `Reply::Notice`. Los cambios de hora se sincronizan con el estado habitual.
+**Clock and beds.** `Game::clock` and `Game::phase` share solar time. They add an initial offset of 34% of a day and `Save::skipped_ticks` to `Save::tick`. The skipped offset defaults to zero in older saves. Simulation timers still use only `tick`. Between 18:00 and 06:00, `use_bed` marks a session as sleeping after checking range and sight. `check_sleep` verifies that the bed remains accessible and all living, connected surface players are asleep. It then adds the time until the next 08:00 to `skipped_ticks` and wakes them. After midnight, the day number stays unchanged. Sleep state is transient; messages use `Reply::Notice`. Clock changes travel with normal state updates.
 
-- **Movimiento.** `walk` admite componentes entre −1 y 1 y rechaza el vector nulo. `can_step` comprueba destino y ambos vecinos ortogonales de una diagonal. El siguiente paso se habilita tras `ceil(hz × distancia / velocidad)` ticks. El redondeo introduce una pequeña diferencia en favor del movimiento axial.
-- **Extracción.** `start_work` resuelve la capa superior y compara familia y nivel de la herramienta. El tiempo es `seconds / (1 + 0,8 × nivel efectivo)`. Cero segundos marca una estructura permanente. `finish_work` vuelve a comprobar alcance, herramienta y casilla. Los materiales se recogen automáticamente si caben. Un horno activo queda protegido hasta entregar su producto.
-- **Inventario.** `Stack` guarda ID, cantidad y usos restantes. Los índices 0–26 son la mochila, 27 y 28 el casco y la coraza, y 29–55 el cofre abierto. `transfer` verifica ambos destinos incluso en intercambios. Cantidad cero intenta mover toda la pila y deja el sobrante si se alcanza el máximo. Una cantidad explícita exige espacio suficiente.
-- **Recetas.** `stations` encuentra estaciones próximas con línea de visión. `craft` prueba el consumo y el resultado en una copia de la mochila. Solo se confirma la operación completa. Para el horno, `consume` valida ingredientes y combustible y entrega un producto que se difiere en `Change::furnace`. El servidor también decide si una cosecha está madura.
-- **IA.** Las especies proceden de `mobs.json`. El sorteo ponderado filtra por suelo y oscuridad. Se reserva espacio para hostiles. Cada criatura tiene plazos de movimiento y ataque. Los animales deambulan y huyen tras recibir daño. Los hostiles patrullan, detectan por distancia y buscan una vía al jugador. Prueban el paso directo con visión y recurren a una búsqueda en anchura limitada a unas 180 posiciones si hace falta. Se decide al vencer el plazo de movimiento.
-- **Combate.** `hit` comprueba distancia, visibilidad y enfriamiento. El arco consume una flecha y `fly` visita las casillas de la trayectoria comprobando colisiones en tiempo de vuelo. Los arqueros hostiles también generan proyectiles. `damage` aplica reducción porcentual por armadura hasta el 85 %. El daño por hambre ignora la defensa. Al morir se vacían todos los huecos al suelo y `Respawn` busca una casilla libre cerca de la aparición.
+- **Movement.** `walk` accepts components from −1 to 1 and rejects the zero vector. `can_step` checks the destination and both orthogonal neighbors for diagonal movement. Another step is allowed after `ceil(hz × distance / speed)` ticks. Rounding gives axial movement a small advantage.
+- **Harvesting.** `start_work` resolves the uppermost layer and checks tool family and tier. Duration is `seconds / (1 + 0.8 × effective tier)`. Zero seconds marks a permanent structure. `finish_work` checks range, tool, and tile again. Materials enter the bag automatically when space permits. A running furnace is protected until it delivers its output.
+- **Inventory.** `Stack` stores ID, quantity, and remaining uses. Indices 0–26 are the bag, 27 and 28 the helmet and chestplate, and 29–55 the open chest. `transfer` validates both destinations, including swaps. Quantity zero attempts a whole-stack transfer and leaves any overflow. An explicit quantity requires sufficient room.
+- **Recipes.** `stations` finds nearby stations with line of sight. `craft` tests consumption and output on a copy of the bag. Only the complete transaction is committed. For furnaces, `consume` validates ingredients and fuel and returns output deferred in `Change::furnace`. The server also decides whether crops are ripe.
+- **AI.** Species come from `mobs.json`. Weighted sampling filters by ground and darkness and reserves capacity for hostiles. Each creature has movement and attack deadlines. Animals wander and flee after damage. Hostiles patrol, detect players by distance, and find paths to them. They try a direct visible step, falling back to breadth-first search bounded to about 180 positions. Decisions occur when movement deadlines expire.
+- **Combat.** `hit` checks range, visibility, and cooldown. Bows consume arrows, and `fly` visits trajectory tiles while checking collisions during flight. Hostile archers also create projectiles. `damage` applies percentage armor reduction capped at 85%. Starvation ignores armor. Death empties all slots onto the ground, and `Respawn` finds a free tile near the spawn point.
 
-## Píxeles, iluminación y visibilidad
+## Pixels, lighting, and visibility
 
-`Frame` almacena RGB en orden de filas y etiquetas independientes. Para W columnas y H filas hay W × 2H píxeles. `Frame::pixel` y `rect` recortan escrituras. `text` trabaja en celdas. La cámara mantiene un centro lógico dentro del margen permitido respecto del jugador. `Camera::screen` devuelve la esquina de un sprite y `world` aplica la inversa con división euclídea. El cliente excluye las seis filas del HUD y el minimapa antes de convertir el ratón con `world(columna, fila * 2)`.
+`Frame` stores row-major RGB pixels and independent text labels. W columns and H terminal rows produce W × 2H pixels. `Frame::pixel` and `rect` clip writes. `text` uses cell coordinates. The camera keeps a logical center within the player's allowed dead zone. `Camera::screen` returns a sprite corner; `world` performs the inverse using Euclidean division. The client excludes the six HUD rows and the minimap before converting mouse coordinates with `world(column, row * 2)`.
 
-El atlas se analiza una vez. Los tamaños 2 y 4 usan versiones reducidas por promedio, con alfa según cobertura. Los demás toman muestras del original. El backend compara el resultado compuesto con la pantalla anterior, mueve el cursor a las diferencias y usa `▀` con foreground RGB para el píxel superior y background para el inferior. Agrupa la salida en una actualización sincronizada. El guardián de terminal restaura teclado, ratón, cursor, colores, ajuste de línea, pantalla y modo de entrada al salir del ámbito.
+The atlas is parsed once. Sizes 2 and 4 use averaged downsampled variants with coverage-based alpha; other sizes sample the original. The backend compares composed cells against the previous screen, moves the cursor to changes, and writes `▀` with foreground RGB for the upper pixel and background RGB for the lower one. Output is grouped in a synchronized update. The terminal guard restores keyboard, mouse, cursor, colors, line wrapping, alternate screen, and input mode when it goes out of scope.
 
-La luz y la información visible son decisiones distintas.
+Light and visible information are separate decisions:
 
-1. El servidor interpola el cielo de superficie a partir de la fracción del día. La fase inicial es 0,34. La cueva usa ambiente fijo `[35,38,53]`. `Game::sources` recoge luz personal y luces de construcciones próximas, incluidas las situadas fuera de la vista que alcanzan su interior.
-2. `lighting` suma por canal con saturación. Para distancia normalizada `t` en 0–1, el factor es `1 − t²(3 − 2t)`. `visible` traza rayos de centro a centro recorriendo las líneas de la cuadrícula. La primera pared recibe luz y detiene el rayo. Una esquina con dos opacos también lo corta.
-3. `View::terrain` exige luz suficiente y línea de visión desde el jugador o una antorcha. Los bloques con `grants_vision: true` en `assets/blocks.json` marcan las casillas alcanzadas por sus rayos en `LitCell::in_sight`, incluso a pleno sol. La propiedad pertenece a `Block`, fuera de los parámetros de luz personal que se guardan en la partida. Ante un fallo oculta recursos, inventariables e interacciones. Las vetas de cueva se representan como roca común y las puertas cerradas desconocidas como pared. Los bloques con `structure: true` conservan para cada jugador el último aspecto que vio al colocarlos, usarlos u observarlos directamente. Este recuerdo no da acceso a estaciones ni permite conocer cambios de estado de puertas ocultas. La geometría básica permanece. `Data::blocks_sight` consulta `opaque` para las barreras permanentes y `opaque_in_caves` para vetas incrustadas en paredes de cueva. La propiedad `solid` controla el paso y las colisiones de proyectiles de forma independiente. El servidor filtra criaturas, jugadores, objetos y proyectiles antes de serializarlos. Solo el terreno visible se añade al mapa personal.
-4. `Scene` permite reutilizar el cálculo si no cambian zona, posición, jugadores cercanos, revisión o ambiente. El cliente compone las capas y `Frame::shade` interpola muestras vecinas por píxel. Evita mezclar a través de paredes. El resultado visual nunca concede permiso de interacción.
+1. The server interpolates the surface sky from the day fraction. Initial phase is 0.34. Caves use fixed ambient light `[35,38,53]`. `Game::sources` collects personal light and nearby structure lights, including sources outside the view whose radius reaches inside it.
+2. `lighting` sums channels with saturation. For normalized distance `t` from 0 to 1, attenuation is `1 − t²(3 − 2t)`. `visible` casts rays between tile centers along grid crossings. The first wall receives light and stops the ray. A corner with two opaque neighbors also blocks it.
+3. `View::terrain` requires enough light and sight from the player or a torch. Blocks with `grants_vision: true` in `assets/blocks.json` mark tiles reached by their rays in `LitCell::in_sight`, even in full daylight. This property belongs to `Block`, outside saved personal light parameters. Without sufficient visibility, resources, dropped items, and interactions are hidden. Cave ore appears as ordinary rock, and unknown closed doors as walls. Blocks with `structure: true` retain, per player, their last appearance when placed, used, or directly observed. This memory does not grant station access or reveal hidden door state changes. Basic geometry remains visible. `Data::blocks_sight` checks `opaque` for permanent barriers and `opaque_in_caves` for ore embedded in cave walls. `solid` independently controls movement and projectile collisions. The server filters creatures, players, drops, and projectiles before serialization. Only visible terrain enters the personal map.
+4. `Scene` can reuse results when zone, position, nearby players, revision, and ambient light are unchanged. The client composites layers, and `Frame::shade` interpolates neighboring samples per pixel without blending through walls. Visual rendering never grants interaction permission.
 
-## Red
+## Networking
 
-El transporte de juego es TCP. Cada trama lleva cuatro bytes de longitud sin signo en big endian seguidos exactamente de esa cantidad de bytes de JSON UTF-8. Serde usa etiquetas externas para los enums. Una orden de movimiento se representa como `{"Act":{"Move":[1,0]}}`. El límite es 2048 bytes por petición y 2 MiB por respuesta. `Wire` retiene lecturas y escrituras parciales y limita la cola de salida a 6 MiB.
+Gameplay uses TCP. Each frame has a four-byte unsigned big-endian length followed by exactly that many UTF-8 JSON bytes. Serde uses externally tagged enums. A movement command is `{"Act":{"Move":[1,0]}}`. Requests are limited to 2048 bytes; replies to 2 MiB. `Wire` retains partial reads and writes and caps the outgoing queue at 6 MiB.
 
-- El primer mensaje es `Request::Hello { version, name, password }`. Hay diez segundos para identificarse. El servidor responde con `Welcome(1)` o `Error` y cierra en caso de fallo. Una conexión autenticada por la clave común solo puede emitir `Act`.
-- `Action::View` solicita semiejes en casillas. Se limitan a 64 en X y 48 en Y y al valor de `vision`. El primer `State` incluye las casillas del rectángulo, inventario, estado y actores visibles. Los siguientes transmiten las casillas que cambian. `bounds` permite descartar las que salen del área. Al cambiar de zona se limpia la réplica. Los inventarios y la lista de actores se sustituyen completos cuando cambian. `close_chest` distingue cerrar de mantener el estado anterior.
-- `Map` consulta solo terreno explorado en la zona actual y en un cuadrado de radio 60 alrededor de un centro desplazable. Se agrupan consultas a un máximo de diez por segundo. El chat acepta hasta 240 bytes sin caracteres de control y separa envíos por medio segundo. `Notice` lleva avisos recuperables.
-- El descubrimiento del cliente IPv4 envía `OUT_OF_BOUNDS/1` cada tres segundos al puerto UDP 42618 de broadcast y de loopback. El servidor responde al origen con una tupla JSON como `["Valle",42617,true]`. El último campo indica si hay clave. Si el puerto de anuncios está ocupado queda disponible la conexión TCP manual.
-- La desconexión elimina la sesión y conserva el personaje. La siguiente conexión entrega otra vista inicial. La identidad se basa en el nombre. La clave viaja en claro y el descubrimiento carece de autenticación. Para Internet habría que proteger el transporte, negociar versiones y capacidades, incorporar identidades verificables, controlar el abuso y revisar el manejo de datos de pares no confiables.
+- The first message is `Request::Hello { version, name, password }`. Clients have ten seconds to identify themselves. The server replies with `Welcome(1)` or `Error`, closing on failure. After the shared-password handshake, a connection may send only `Act`.
+- `Action::View` requests half-extents in tiles, clamped to 64 in X, 48 in Y, and the `vision` rule. The first `State` includes rectangle tiles, inventory, status, and visible actors. Later updates send only changed tiles. `bounds` lets clients discard tiles outside the area. Zone changes clear the replica. Inventories and actor lists are replaced in full when changed. `close_chest` distinguishes closing a chest from leaving its prior state unchanged.
+- `Map` queries only explored terrain in the current zone, within a square of radius 60 around a movable center. Queries are coalesced to at most ten per second. Chat accepts up to 240 bytes without control characters and requires half a second between messages. `Notice` carries recoverable notifications.
+- IPv4 discovery sends `OUT_OF_BOUNDS/1` every three seconds to broadcast and loopback UDP port 42618. The server replies to the sender with a JSON tuple such as `["Valley",42617,true]`. The last field indicates password protection. If the discovery port is occupied, manual TCP connection remains available.
+- Disconnecting removes the session but preserves the character. Reconnecting delivers a fresh initial view. Identity is name-based. Passwords travel in plaintext, and discovery is unauthenticated. Internet deployment would require protected transport, version and capability negotiation, verifiable identities, abuse controls, and a review of untrusted peer data handling.
 
-## Configuración y ejemplos de ampliación
+## Configuration and extension examples
 
-Los JSON y el atlas de `assets/` se incluyen con `include_str!`. Recompila tras cambiarlos y mantén el mismo catálogo en servidor y clientes. `settings.json` es la copia local editable de `assets/settings.json`. `world.json` y `rules.json` dan los valores iniciales para mundos nuevos. Las duraciones de reglas están en segundos, las distancias en casillas y la velocidad en casillas por segundo. Verifica los rangos en `Rules::validate` y `WorldConfig::validate`.
+JSON files and the atlas in `assets/` are embedded with `include_str!`. Rebuild after changes and keep server and clients on the same catalog. `settings.json` is the editable local copy of `assets/settings.json`. `world.json` and `rules.json` provide defaults for new worlds. Rule durations use seconds, distances use tiles, and speeds use tiles per second. Check ranges in `Rules::validate` and `WorldConfig::validate`.
 
-Los ejemplos siguientes son ampliaciones opcionales. En archivos indexados incorpora los miembros al objeto raíz. En `recipes.json` añade elementos a la lista. Usa IDs estables y un sprite con el mismo ID para cada elemento visible.
+The following examples are optional extensions. Add entries to the root object of keyed files and append elements to the list in `recipes.json`. Use stable IDs and a matching sprite ID for every visible element.
 
-### Objeto y sprite
+### Item and sprite
 
-En `items.json` añade una fruta y en `blocks.json` agrega `["plum", 2]` a los `drops` de la zarza para poder conseguirla.
+Add a fruit to `items.json`, then add `["plum", 2]` to the berry bush's `drops` in `blocks.json` so players can obtain it:
 
 ```json
-{"plum":{"name":"Ciruela","food":12,"stack":16}}
+{"plum":{"name":"Plum","food":12,"stack":16}}
 ```
 
-En `sprites.txt` añade una cabecera y ocho filas ASCII de ocho símbolos. El punto es transparente. La paleta global se define con `palette clave=RRGGBB` y la cabecera permite sustituir colores locales. Se ignoran líneas vacías y líneas que empiezan por punto y coma.
+In `sprites.txt`, add a header and eight ASCII rows of eight symbols. Dots are transparent. Define the global palette with `palette key=RRGGBB`; headers can override local colors. Blank lines and lines starting with a semicolon are ignored.
 
 ```text
 plum u=bd64ad q=703976
@@ -146,35 +147,35 @@ plum u=bd64ad q=703976
 ...XX...
 ```
 
-### Bloque y fuente de luz
+### Block and light source
 
-Añade a `blocks.json` una lámpara. Su comportamiento se obtiene de las propiedades del bloque.
+Add a lamp to `blocks.json`. Its behavior comes from block properties:
 
 ```json
-{"lamp":{"name":"Lámpara fría","seconds":0.5,"drops":[["lamp",1]],"light":{"radius":6.0,"intensity":1.1,"color":[98,188,255]}}}
+{"lamp":{"name":"Cool lamp","seconds":0.5,"drops":[["lamp",1]],"light":{"radius":6.0,"intensity":1.1,"color":[98,188,255]}}}
 ```
 
-Añade `"lamp":{"name":"Lámpara fría","place":"lamp"}` a los objetos y `lamp @torch F=cceeff Y=5cc9ff O=3199ff` al final del atlas. La sintaxis `@torch` reutiliza un patrón definido antes. Una receta posible es `{"out":["lamp",1],"cost":[["torch",1],["crystal",1]]}`. Para un muro usa `solid: true` y `opaque: true` en su definición JSON. Para una valla basta con `solid`. Indica un tiempo positivo si quieres permitir el desmontaje.
+Add `"lamp":{"name":"Cool lamp","place":"lamp"}` to items, and `lamp @torch F=cceeff Y=5cc9ff O=3199ff` at the end of the atlas. `@torch` reuses a previously defined pattern. One possible recipe is `{"out":["lamp",1],"cost":[["torch",1],["crystal",1]]}`. For a wall, set `solid: true` and `opaque: true` in its JSON definition. A fence needs only `solid`. Use a positive harvesting duration to allow dismantling.
 
-### Herramienta, arma y receta
+### Tool, weapon, and recipe
 
-Se pueden añadir dos miembros en `items.json` sin modificar el combate ni la minería.
+Add these two entries to `items.json` without changing combat or mining:
 
 ```json
 {
-  "alloy_pick":{"name":"Pico templado","stack":1,"durability":170,"tool":"pick","tier":3,"damage":5},
-  "alloy_sword":{"name":"Sable templado","stack":1,"durability":130,"tool":"sword","tier":3,"damage":15,"range":1,"cooldown":0.42}
+  "alloy_pick":{"name":"Tempered pickaxe","stack":1,"durability":170,"tool":"pick","tier":3,"damage":5},
+  "alloy_sword":{"name":"Tempered saber","stack":1,"durability":130,"tool":"sword","tier":3,"damage":15,"range":1,"cooldown":0.42}
 }
 ```
 
-Reutiliza la forma de las herramientas de hierro en el atlas.
+Reuse iron tool shapes in the atlas:
 
 ```text
 alloy_pick @iron_pick l=fffccc i=f0bb63 o=915547
 alloy_sword @iron_sword l=fffccc i=f0bb63 o=915547
 ```
 
-Añade estas dos recetas al array existente. Omitir `station` permite fabricación manual. El índice de la receta viaja por red, así que los clientes deben compartir el orden de la lista.
+Append these recipes to the existing array. Omitting `station` allows crafting by hand. Recipe indices travel over the network, so clients must share the same list order.
 
 ```json
 [
@@ -183,44 +184,44 @@ Añade estas dos recetas al array existente. Omitir `station` permite fabricaci�
 ]
 ```
 
-### Enemigo y bioma
+### Enemy and biome
 
-Añade el miembro siguiente en `mobs.json` y crea el sprite `mire @slime` después del original. `chance` es un peso relativo entre especies elegibles. `night` exige oscuridad. Un hostil con alcance mayor que uno usa proyectiles.
+Add this entry to `mobs.json` and define `mire @slime` after the original sprite. `chance` is a relative weight among eligible species. `night` requires darkness. Hostiles with range greater than one use projectiles.
 
 ```json
-{"mire":{"name":"Limo de turba","hostile":true,"grounds":["forest","bog"],"night":true,"chance":1.5,"hp":18,"damage":6,"range":1,"speed":1.8,"drops":[["seed",2]]}}
+{"mire":{"name":"Peat slime","hostile":true,"grounds":["forest","bog"],"night":true,"chance":1.5,"hp":18,"damage":6,"range":1,"speed":1.8,"drops":[["seed",2]]}}
 ```
 
-Para el pantano agrega un elemento a `biomes` de `world.json`. Los valores de `objects` son probabilidades absolutas y su suma debe ser como máximo uno.
+To add a bog, append an entry to `biomes` in `world.json`. `objects` values are absolute probabilities and must sum to at most one.
 
 ```json
 {"ground":"bog","height":0.32,"moisture":0.89,"objects":{"tree":0.08,"bush":0.06,"grass_tuft":0.18}}
 ```
 
-Añade `bog @forest g=426453 u=688154 z=34504a` al atlas y una rama `"bog" => [66,100,83],` en `client::scene::landscape` para el mapa. Prueba en un mundo nuevo. Los terrenos que no sean agua usan las reglas normales de paso.
+Add `bog @forest g=426453 u=688154 z=34504a` to the atlas and a `"bog" => [66,100,83],` branch to `client::scene::landscape` for the map. Test in a new world. Ground types other than water follow normal movement rules.
 
-### Objeto funcional
+### Functional object
 
-Un ahumadero que desbloquea una receta inmediata se puede construir con las reglas de estaciones existentes. En `blocks.json` añade `"smoker":{"name":"Ahumadero","solid":true,"seconds":1.3,"drops":[["smoker",1]]}`. En `items.json` añade `"smoker":{"name":"Ahumadero","place":"smoker"}` y en el atlas `smoker @furnace`. Agrega recetas para construirlo con madera y piedra y para cocinar carne con `"station":"smoker"`. `stations` reconoce IDs utilizados por recetas.
+A smoker that unlocks an immediate recipe can use existing station behavior. Add `"smoker":{"name":"Smoker","solid":true,"seconds":1.3,"drops":[["smoker",1]]}` to `blocks.json`, `"smoker":{"name":"Smoker","place":"smoker"}` to `items.json`, and `smoker @furnace` to the atlas. Add recipes to build it with wood and stone and to cook meat with `"station":"smoker"`. `stations` recognizes IDs referenced by recipes.
 
-La interacción con F busca la estación en las recetas, así que este ejemplo funciona sin añadir una rama de Rust. Si necesitas producción diferida, define el trabajo en `Change`, consúmelo en `craft` y procesa su vencimiento en `production`. Comprueba qué debe ocurrir al desmontar el bloque, al vaciar el inventario o al recargar la partida a mitad del proceso.
+F interaction searches for the station in the recipes, so this example works without a new Rust branch. For delayed production, define the job in `Change`, consume inputs in `craft`, and process completion in `production`. Decide what happens when the block is dismantled, inventory is emptied, or the game is reloaded mid-job.
 
-### Una mecánica nueva
+### New mechanic
 
-Para introducir daño por pisar una hoguera, localiza en `Game::tick` la iteración de jugadores vivos. Una vez por segundo, antes de `finish_work`, consulta `let loc = self.player(n).loc` y aplica `self.damage(n, 3, false)` si `self.tile(loc).object.as_deref() == Some("fire")`. Mueve después el daño y el intervalo a `Rules` si deben poder ajustarse. Reutiliza el daño existente para conservar armadura, muerte y objetos caídos. Añade pruebas con y sin armadura, al salir del fuego y al morir. Al ampliar reglas persistidas decide si los guardados anteriores reciben un valor por defecto o se migran.
+To add damage from standing on a campfire, find the living-player loop in `Game::tick`. Once per second, before `finish_work`, read `let loc = self.player(n).loc` and call `self.damage(n, 3, false)` if `self.tile(loc).object.as_deref() == Some("fire")`. Move damage and interval values into `Rules` if they should be configurable. Reuse existing damage handling to preserve armor, death, and dropped-item behavior. Test with and without armor, after leaving the fire, and on death. When extending persisted rules, decide whether older saves receive defaults or need migration.
 
-### Un mensaje nuevo
+### New protocol message
 
-Para medir latencia añade `Ping(u64)` a `Action` y `Pong(u64)` a `Reply`. Atiende el primero en `Peer::receive` junto a `Chat` con una respuesta por el mismo `Wire`. En el cliente guarda el instante local asociado al identificador, procesa `Pong` en `Play::frame` y descarta identificadores sin petición. Limita la frecuencia, actualiza `VERSION` si el cambio rompe compatibilidad y añade un viaje de ida y vuelta a `tests/network.rs`. El tiempo del cliente nunca interviene en los plazos del combate.
+To measure latency, add `Ping(u64)` to `Action` and `Pong(u64)` to `Reply`. Handle the former in `Peer::receive` alongside `Chat`, replying through the same `Wire`. On the client, store a local timestamp for each identifier, process `Pong` in `Play::frame`, and discard unsolicited identifiers. Limit frequency, update `VERSION` for breaking changes, and add a round trip to `tests/network.rs`. Client time never affects combat deadlines.
 
-## Dependencias y comprobaciones
+## Dependencies and checks
 
-- `serde` genera las conversiones de los tipos compartidos y evita mantener codificadores duplicados.
-- `serde_json` permite inspeccionar y editar datos, guardados y tramas con el mismo formato.
-- `crossterm`, con la característica `events`, gestiona modo raw, ratón, eventos del teclado y secuencias de terminal. El renderizado diferencial y los sprites son propios.
-- `signal-hook` permite solicitar un cierre limpio mediante una bandera en lugar de guardar desde un manejador de señal.
+- `serde` derives shared-type conversions and avoids duplicate encoders.
+- `serde_json` makes data, saves, and network frames inspectable and editable in one format.
+- `crossterm`, with the `events` feature, manages raw mode, mouse and keyboard events, and terminal sequences. Differential rendering and sprites are implemented in the project.
+- `signal-hook` requests clean shutdown through a flag rather than saving inside a signal handler.
 
-No se necesita un motor gráfico ni un ejecutor asíncrono. La red, los hilos, los plazos, los bloqueos y la escritura de archivos usan la biblioteca estándar.
+No graphics engine or async runtime is needed. Networking, threads, deadlines, locks, and file writes use the standard library.
 
 ```sh
 cargo fmt --all -- --check
@@ -229,6 +230,6 @@ cargo test --workspace
 cargo build --release --workspace
 ```
 
-Las pruebas de red necesitan permiso para abrir sockets en loopback y disponer del puerto UDP 42618. `cargo test --lib` permite trabajar sin red. `cargo test --test survival` ejercita acciones y persistencia. `cargo test --test network` cubre sesiones simultáneas, identificación, descubrimiento, deltas, pausa y rechazo de entradas incorrectas.
+Network tests need permission to open loopback sockets and access UDP port 42618. `cargo test --lib` works without networking. `cargo test --test survival` covers actions and persistence. `cargo test --test network` covers concurrent sessions, handshakes, discovery, deltas, pause behavior, and invalid input rejection.
 
-**Límites y siguientes comprobaciones.** En mundos grandes el mapa explorado, las modificaciones y los objetos soltados permanecen en RAM. La revisión de cambios es global y las fuentes construidas se buscan entre las modificaciones. Conviene medir el coste antes de pasar a un índice espacial de luces o persistencia por regiones. El camino de las criaturas tiene presupuesto limitado y puede fallar en laberintos largos. Las transiciones del cielo cambian muchos colores y elevan el tráfico con zoom lejano. No hay migraciones automáticas. Quedan por validar el comportamiento prolongado bajo carga, la legibilidad con distintas fuentes de Kitty y los anuncios UDP entre equipos físicos.
+**Limitations and further checks.** In large worlds, explored maps, changes, and dropped items stay in RAM. Change revisions are global, and built light sources are found by scanning modifications. Measure costs before adding a spatial light index or region-based persistence. Creature pathfinding has a fixed budget and can fail in long mazes. Sky transitions change many colors and increase traffic when zoomed out. There are no automatic save migrations. Sustained load, readability with different Kitty fonts, and UDP advertisements between physical machines still need testing.

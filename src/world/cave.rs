@@ -20,8 +20,8 @@ impl Cave {
             smooth(&mut open, n);
         }
 
-        // Una pequeña sala central garantiza espacio de llegada incluso
-        // cuando se configura una densidad extrema de paredes.
+        // A small central room guarantees arrival space even
+        // when configured with an extreme wall density.
         let spawn = Pos::new(size / 2, size / 2);
         let center = n / 2 * n + n / 2;
         for i in interior(n) {
@@ -38,7 +38,7 @@ impl Cave {
             let object = if open[i] {
                 (i == center).then_some("exit")
             } else if adjacent(i, n).iter().any(|&neighbor| open[neighbor]) {
-                // Solo en paredes alcanzables desde una casilla de suelo.
+                // Only in walls reachable from a floor tile.
                 let distance = spawn.dist(position(i));
                 if far_wall.is_none_or(|(best, _)| distance > best) {
                     far_wall = Some((distance, i));
@@ -77,8 +77,8 @@ fn interior(n: usize) -> impl Iterator<Item = usize> {
     (1..n - 1).flat_map(move |y| (1..n - 1).map(move |x| y * n + x))
 }
 
-// Mayoría en la ventana 3×3 contando la propia casilla. Se lee siempre la
-// generación anterior para no sesgar el resultado en el sentido del barrido.
+// Use the majority in a 3×3 window, including the tile itself. Always read
+// the previous generation to avoid bias along the scan direction.
 fn smooth(open: &mut Vec<bool>, n: usize) {
     let mut next = vec![false; n * n];
     for i in interior(n) {
@@ -95,8 +95,8 @@ fn adjacent(i: usize, n: usize) -> [usize; 4] {
     [i - n, i + n, i - 1, i + 1]
 }
 
-// Las diagonales libres no son garantía de paso. Etiquetar las componentes
-// por cuatro vecinos y unir las de tamaño útil a la sala central.
+// Clear diagonals do not guarantee passage. Label components using
+// four neighbors and connect those large enough to the central room.
 fn connect_to_spawn(open: &mut [bool], n: usize, center: usize) {
     let mut unexplored = open.to_vec();
     let mut anchors = Vec::new();
@@ -129,8 +129,8 @@ fn connect_to_spawn(open: &mut [bool], n: usize, center: usize) {
         anchors.push(*region.iter().min_by_key(|i| distance(i)).unwrap());
     }
 
-    // Abrir los pasillos al final evita que al eliminar una región pequeña
-    // se vuelva a cerrar un tramo de un pasillo que la atraviesa.
+    // Carve corridors last so removing a small region does not close
+    // a corridor segment that passes through it.
     for mut i in anchors {
         while i != center {
             let dx = (i % n).abs_diff(center % n);

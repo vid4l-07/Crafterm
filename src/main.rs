@@ -37,7 +37,7 @@ fn main() -> io::Result<()> {
             let name = args
                 .next()
                 .filter(|s| safe_name(s))
-                .ok_or_else(|| io::Error::other("Indica un nombre de mundo válido"))?;
+                .ok_or_else(|| io::Error::other("Provide a valid world name"))?;
             let mut opts = Options {
                 name: name.clone(),
                 path: Some(path(&name)),
@@ -53,32 +53,32 @@ fn main() -> io::Result<()> {
                     "--bind" => {
                         opts.addr = args
                             .next()
-                            .ok_or_else(|| io::Error::other("Falta dirección:puerto"))?
+                            .ok_or_else(|| io::Error::other("Missing address:port"))?
                     }
                     "--seed" => {
                         opts.seed = args
                             .next()
                             .and_then(|s| s.parse().ok())
-                            .ok_or_else(|| io::Error::other("Semilla inválida"))?
+                            .ok_or_else(|| io::Error::other("Invalid seed"))?
                     }
-                    _ => return Err(io::Error::other("Opción desconocida. Usa --help")),
+                    _ => return Err(io::Error::other("Unknown option. Use --help")),
                 }
             }
             let server = Server::bind(opts)?;
             println!(
-                "Out of Bounds · {name} · {} · Ctrl+C para guardar y cerrar",
+                "Out of Bounds · {name} · {} · Ctrl+C to save and exit",
                 server.addr()?
             );
             server.run(stop)
         }
         Some("--help" | "-h") => {
             println!(
-                "out-of-bounds [--demo | --server MUNDO [--bind IP:PUERTO] [--seed N] [--pvp]]\n\
-                 --demo inicia una partida individual sin guardar. Pulsa Esc y luego Q para salir.\n\
-                 La contraseña opcional del servidor se lee de OUT_OF_BOUNDS_PASSWORD."
+                "out-of-bounds [--demo | --server WORLD [--bind IP:PORT] [--seed N] [--pvp]]\n\
+                 --demo starts a single-player game without saving. Press Esc, then Q to exit.\n\
+                 The optional server password is read from OUT_OF_BOUNDS_PASSWORD."
             );
             Ok(())
         }
-        _ => Err(io::Error::other("Opción desconocida. Usa --help")),
+        _ => Err(io::Error::other("Unknown option. Use --help")),
     }
 }

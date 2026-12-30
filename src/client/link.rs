@@ -1,4 +1,4 @@
-//! Todos los modos hablan el mismo protocolo, incluso el cliente local.
+//! All modes use the same protocol, including the local client.
 use super::*;
 use out_of_bounds::server::{Options, Server};
 use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
@@ -13,7 +13,7 @@ impl Host {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(h) = self.handle.take() {
             h.join()
-                .map_err(|_| io::Error::other("El servidor local falló"))??
+                .map_err(|_| io::Error::other("Local server failed"))??
         }
         Ok(())
     }
@@ -59,7 +59,7 @@ impl Link {
         let stream = address
             .to_socket_addrs()?
             .find_map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(3)).ok())
-            .ok_or_else(|| io::Error::other("Servidor inaccesible"))?;
+            .ok_or_else(|| io::Error::other("Server unreachable"))?;
         let mut wire = Wire::new(stream)?;
         wire.send(&Request::Hello {
             version: VERSION,

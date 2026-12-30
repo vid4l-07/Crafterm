@@ -3,7 +3,7 @@ use super::{Pos, Tile, WorldConfig, random, select, tile};
 pub(super) fn generate_chunk(seed: u64, config: &WorldConfig, key: Pos) -> Vec<Tile> {
     let n = config.chunk_size;
     let mut tiles = Vec::with_capacity((n * n) as usize);
-    // El primer o último chunk puede rebasar i32 cuando n no es potencia de dos.
+    // The first or last chunk can exceed i32 when n is not a power of two.
     let world_coord =
         |key: i32, index: i32| (i64::from(key) * i64::from(n) + i64::from(index)) as i32;
     for y in 0..n {
@@ -16,7 +16,7 @@ pub(super) fn generate_chunk(seed: u64, config: &WorldConfig, key: Pos) -> Vec<T
 }
 
 pub(super) fn generate_tile(seed: u64, config: &WorldConfig, p: Pos) -> Tile {
-    // Garantizar una salida y el primer ciclo de fabricación en cada semilla.
+    // Guarantee an exit and the initial crafting progression for every seed.
     let starter = match (p.x, p.y) {
         (3, -1 | 1) | (1, 4) => "tree",
         (-3, -1) => "bush",
@@ -31,8 +31,8 @@ pub(super) fn generate_tile(seed: u64, config: &WorldConfig, p: Pos) -> Tile {
         return tile("grass", Some(starter));
     }
 
-    // Ruido en coordenadas mundiales, nunca locales al chunk. Un umbral
-    // de cota baja crea lagos y una isolínea de otro campo dibuja los ríos.
+    // Sample noise in world coordinates, never chunk-local coordinates. A low
+    // elevation threshold creates lakes; an isoline in another field forms rivers.
     let climate = |salt| {
         0.75 * noise(seed, p, config.biome_scale, salt)
             + 0.25 * noise(seed, p, config.biome_scale / 4, salt + 1)
@@ -51,14 +51,14 @@ pub(super) fn generate_tile(seed: u64, config: &WorldConfig, p: Pos) -> Tile {
         return tile("water", None);
     }
 
-    // Clasificar por cercanía a los centros climáticos de los biomas.
-    // Una pequeña variación local rompe los contornos en las transiciones.
+    // Classify by distance to biome climate centers.
+    // Small local variations break up transition boundaries.
     let jitter = (random(seed, p, 8) - 0.5) * 0.048;
     let score = |biome: &super::Biome| {
         let error =
             (height + jitter - biome.height).powi(2) + (moisture - jitter - biome.moisture).powi(2);
         if biome.ground == "grass" {
-            // Transición gradual desde la pradera inicial al clima de la semilla.
+            // Gradually transition from the starting meadow to the seed's climate.
             error * f64::from(((start_distance - 3.0) / 8.0).clamp(0.0, 1.0))
         } else {
             error
@@ -68,7 +68,7 @@ pub(super) fn generate_tile(seed: u64, config: &WorldConfig, p: Pos) -> Tile {
         .biomes
         .iter()
         .min_by(|a, b| score(a).total_cmp(&score(b)))
-        .expect("Se necesita al menos un bioma");
+        .expect("At least one biome is required");
     let object = if start_distance > 10.0 && random(seed, p, 9) < config.entrance_probability {
         Some("entrance")
     } else {
@@ -77,7 +77,7 @@ pub(super) fn generate_tile(seed: u64, config: &WorldConfig, p: Pos) -> Tile {
     tile(&biome.ground, object)
 }
 
-// Ruido de valor interpolado con derivada cero en los nodos de la rejilla.
+// Interpolated value noise with zero derivative at grid nodes.
 fn noise(seed: u64, p: Pos, period: i32, salt: u64) -> f64 {
     fn smooth(t: f64) -> f64 {
         t * t * (3.0 - 2.0 * t)

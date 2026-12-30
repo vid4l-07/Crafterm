@@ -30,7 +30,7 @@ pub(super) struct Play {
     pub center: Pos,
     pub input: String,
     pub searching: bool,
-    /// Fila de la lista de fabricación → índice de la receta en el protocolo.
+    /// Crafting list row → recipe index in the protocol.
     pub recipe_ids: Vec<usize>,
     pub log: VecDeque<(String, Instant)>,
     pub view: (i32, i32),
@@ -90,7 +90,7 @@ impl Play {
             || u.bag.as_ref().is_some_and(|b| b.slots.len() != BAG + ARMOR)
             || u.chest.as_ref().is_some_and(|b| b.slots.len() != BAG)
         {
-            return Err(io::Error::other("Estado de jugador incompatible"));
+            return Err(io::Error::other("Incompatible player state"));
         }
         if let Some(status) = u.status {
             if self
@@ -110,10 +110,10 @@ impl Play {
             }
             if let Some(old) = &self.status {
                 if old.hp > status.hp {
-                    self.notify(format!("−{} de vida", old.hp - status.hp))
+                    self.notify(format!("−{} health", old.hp - status.hp))
                 } else if old.spawn != status.spawn {
                     self.notify(format!(
-                        "Reaparición en {}, {}",
+                        "Respawn point: {}, {}",
                         status.spawn.pos.x, status.spawn.pos.y
                     ))
                 }
@@ -166,7 +166,7 @@ impl Play {
                     }
                 }
                 Reply::Welcome(v) if v != VERSION => {
-                    return Err(io::Error::other("Versión incompatible"));
+                    return Err(io::Error::other("Incompatible version"));
                 }
                 Reply::Welcome(_) => {}
             }
@@ -181,7 +181,7 @@ impl Play {
             self.view = size
         }
         let Some(status) = &self.status else {
-            s.center(s.h / 2, "Entrando en el mundo…", TEXT, INK);
+            s.center(s.h / 2, "Entering world…", TEXT, INK);
             if events
                 .iter()
                 .any(|e| matches!(e,Event::Key(k) if k.code==KeyCode::Esc))

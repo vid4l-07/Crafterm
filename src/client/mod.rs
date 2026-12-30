@@ -75,7 +75,7 @@ impl Settings {
             || !safe_name(&user.name)
             || user.port == 0
         {
-            return Err(io::Error::other("Revisa los valores de settings.json"));
+            return Err(io::Error::other("Check the values in settings.json"));
         }
         Ok(user)
     }
@@ -90,7 +90,7 @@ impl Settings {
         if let Some((id, _)) = self.keys.iter().find(|(_, k)| **k == key) {
             return id;
         }
-        // Algunas terminales envían la tecla base de Mayús + =.
+        // Some terminals report the base key for Shift + =.
         if key == "=" && self.keys["zoom_in"] == "+" {
             return "zoom_in";
         }
@@ -188,7 +188,7 @@ pub fn run(stop: Arc<AtomicBool>, demo: bool) -> io::Result<()> {
         }
         if small {
             screen.frame.clear(INK);
-            screen.center(1, "Amplía a 64 × 24 o más · Esc sale", GOLD, INK)
+            screen.center(1, "Resize to at least 64 × 24 · Esc to exit", GOLD, INK)
         }
         term.draw(&screen.frame)?;
         let period = Duration::from_secs_f64(1. / settings.fps as f64);

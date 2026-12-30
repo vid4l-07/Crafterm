@@ -10,8 +10,8 @@ impl Game {
             return;
         }
         if now.is_multiple_of(hz * self.state.rules.spawn_seconds) {
-            // Al abandonar una región cesan sus encuentros. Los objetos que
-            // soltaron las criaturas siguen en el índice persistente.
+            // Despawn encounters in abandoned regions. Items dropped by
+            // creatures remain in the persistent index.
             self.state
                 .mobs
                 .retain(|m| players.iter().any(|(_, l)| l.near(m.loc, 40.)));
@@ -59,7 +59,7 @@ impl Game {
                     .filter(|&l| self.can_step(a, l) && !self.occupied_except(l, ""))
                     .max_by_key(|l| (l.pos.dist(b.pos) * 100.) as u32)
             } else {
-                // Patrullas cortas, cambiando de rumbo cada tres segundos.
+                // Short patrols, changing direction every three seconds.
                 let dir = if hostile {
                     (now / (3 * hz) + i as u64) % 8
                 } else {
@@ -88,7 +88,7 @@ impl Game {
         {
             return Some(direct);
         }
-        // Solo se busca al tropezar, con un presupuesto por decisión de movimiento.
+        // Search only when blocked, with a budget per movement decision.
         let mut queue = VecDeque::from([(start, None)]);
         let mut seen = HashSet::from([start]);
         while let Some((l, first)) = queue.pop_front() {
@@ -122,7 +122,7 @@ impl Game {
         {
             return;
         }
-        // Reservar huecos para los encuentros al caer la noche.
+        // Reserve capacity for encounters after nightfall.
         let animals = self
             .state
             .mobs

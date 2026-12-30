@@ -37,7 +37,7 @@ const ENTRANCE: Pos = Pos::new(12, 0);
 fn options(dir: &std::path::Path, lan: bool) -> Options {
     Options {
         addr: "127.0.0.1:0".into(),
-        name: "Prueba".into(),
+        name: "Test".into(),
         path: Some(dir.join("world.json")),
         seed: 77,
         pvp: false,
@@ -72,9 +72,9 @@ impl Running {
             }],
         );
         for (name, pos) in [
-            ("Ana", Pos::default()),
-            ("Luis", Pos::new(0, 1)),
-            ("Paz", Pos::new(11, 0)),
+            ("Alice", Pos::default()),
+            ("Bob", Pos::new(0, 1)),
+            ("Carol", Pos::new(11, 0)),
         ] {
             let mut player = Player::default();
             player.loc.pos = pos;
@@ -125,12 +125,12 @@ fn wait_for(wire: &mut Wire, matches: impl Fn(&Reply) -> bool) -> Reply {
     while Instant::now() < deadline {
         match wire.recv::<Reply>(MAX_UPDATE).unwrap() {
             Some(reply) if matches(&reply) => return reply,
-            Some(Reply::Error(reason)) => panic!("Error de protocolo: {reason}"),
+            Some(Reply::Error(reason)) => panic!("Protocol error: {reason}"),
             Some(_) => (),
             None => thread::sleep(Duration::from_millis(5)),
         }
     }
-    panic!("Tiempo de espera agotado");
+    panic!("Timed out");
 }
 
 fn hello(name: &str) -> Request {
@@ -162,21 +162,21 @@ fn multiplayer_discovery_chat_shared_build_cave_and_reconnect() {
     let mut buf = [0; 512];
     let len = udp.recv(&mut buf).unwrap();
     let notice: (String, u16, bool) = serde_json::from_slice(&buf[..len]).unwrap();
-    assert_eq!(notice, ("Prueba".into(), server.addr.port(), true));
+    assert_eq!(notice, ("Test".into(), server.addr.port(), true));
 
-    let mut ana = login(server.addr, "Ana");
-    let mut luis = login(server.addr, "Luis");
-    let mut paz = login(server.addr, "Paz");
+    let mut alice = login(server.addr, "Alice");
+    let mut bob = login(server.addr, "Bob");
+    let mut carol = login(server.addr, "Carol");
     let mut duplicate = connect(server.addr);
-    duplicate.send(&hello("Luis")).unwrap();
+    duplicate.send(&hello("Bob")).unwrap();
     wait_for(&mut duplicate, |r| matches!(r, Reply::Error(_)));
 
-    paz.send(&Request::Act(Action::Use(ENTRANCE))).unwrap();
+    carol.send(&Request::Act(Action::Use(ENTRANCE))).unwrap();
     let first = wait_for(
-        &mut paz,
+        &mut carol,
         |r| matches!(r, Reply::State(s) if s.status.as_ref().is_some_and(|p| p.loc.zone==Zone::Cave(ENTRANCE))),
     );
-    // El servidor no entrega el carbón hasta que la luz personal lo alcanza.
+    // The server withholds the coal until the player's personal light reaches it.
     let Reply::State(view) = first else {
         unreachable!()
     };
@@ -186,61 +186,61 @@ fn multiplayer_discovery_chat_shared_build_cave_and_reconnect() {
             .iter()
             .any(|c| c.pos == coal && c.drop.is_none() && !c.known)
     );
-    paz.send(&Request::Act(Action::Move(1, 0))).unwrap();
-    wait_for(&mut paz, |r| {
+    carol.send(&Request::Act(Action::Move(1, 0))).unwrap();
+    wait_for(&mut carol, |r| {
         matches!(r, Reply::State(s)
         if s.cells.iter().any(|c| c.pos==coal && c.drop.as_deref()==Some("coal")))
     });
-    luis.send(&Request::Act(Action::Chat("Hola".into())))
+    bob.send(&Request::Act(Action::Chat("Hello".into())))
         .unwrap();
-    for client in [&mut ana, &mut luis, &mut paz] {
+    for client in [&mut alice, &mut bob, &mut carol] {
         wait_for(
             client,
-            |r| matches!(r,Reply::Chat(text) if text=="<Luis> Hola"),
+            |r| matches!(r,Reply::Chat(text) if text=="<Bob> Hello"),
         );
     }
 
-    // Ambos solicitan la misma casilla. Solo una pila puede consumirse.
+    // Both request the same tile. Only one stack can be consumed.
     let target = Pos::new(1, 0);
-    ana.send(&Request::Act(Action::Pause(true))).unwrap();
-    for client in [&mut ana, &mut luis] {
+    alice.send(&Request::Act(Action::Pause(true))).unwrap();
+    for client in [&mut alice, &mut bob] {
         client.send(&Request::Act(Action::Place(target))).unwrap();
     }
-    for client in [&mut ana, &mut luis] {
+    for client in [&mut alice, &mut bob] {
         wait_for(
             client,
             |r| matches!(r,Reply::State(s) if s.cells.iter().any(|c|c.pos==target && c.tile.object.as_deref()==Some("wall"))),
         );
     }
-    ana.send(&Request::Act(Action::Map(Pos::default())))
+    alice.send(&Request::Act(Action::Map(Pos::default())))
         .unwrap();
     wait_for(
-        &mut ana,
+        &mut alice,
         |r| matches!(r,Reply::Map(Zone::Surface, cells) if cells.iter().any(|(pos,_)| *pos==Pos::default())),
     );
-    ana.send(&Request::Act(Action::Map(Pos::new(i32::MIN, i32::MAX))))
+    alice.send(&Request::Act(Action::Map(Pos::new(i32::MIN, i32::MAX))))
         .unwrap();
     wait_for(
-        &mut ana,
+        &mut alice,
         |r| matches!(r,Reply::Map(Zone::Surface, cells) if cells.is_empty()),
     );
-    ana.send(&Request::Act(Action::Move(-1, 0))).unwrap();
+    alice.send(&Request::Act(Action::Move(-1, 0))).unwrap();
     wait_for(
-        &mut ana,
+        &mut alice,
         |r| matches!(r,Reply::State(s) if s.status.as_ref().is_some_and(|p|p.loc.pos==Pos::new(-1,0))),
     );
-    drop(ana);
-    luis.send(&Request::Act(Action::Select(2))).unwrap();
+    drop(alice);
+    bob.send(&Request::Act(Action::Select(2))).unwrap();
     wait_for(
-        &mut luis,
+        &mut bob,
         |r| matches!(r,Reply::State(s) if s.status.as_ref().is_some_and(|p|p.slot==2)),
     );
-    let _ana = login(server.addr, "Ana");
+    let _alice = login(server.addr, "Alice");
     let state = server.finish();
-    assert_eq!(state.players["Ana"].loc.pos, Pos::new(-1, 0));
-    assert_eq!(state.players["Paz"].loc.zone, Zone::Cave(ENTRANCE));
+    assert_eq!(state.players["Alice"].loc.pos, Pos::new(-1, 0));
+    assert_eq!(state.players["Carol"].loc.zone, Zone::Cave(ENTRANCE));
     assert_eq!(
-        state.players["Luis"].bag.count("wall") + state.players["Ana"].bag.count("wall"),
+        state.players["Bob"].bag.count("wall") + state.players["Alice"].bag.count("wall"),
         1
     );
     assert!(state.tick > 0);
@@ -261,40 +261,40 @@ fn malformed_frames_rejected_without_stopping_simulation() {
         Request::Act(Action::Pickup),
         Request::Hello {
             version: VERSION + 1,
-            name: "Ana".into(),
+            name: "Alice".into(),
             password: "local".into(),
         },
         Request::Hello {
             version: VERSION,
-            name: "Ana".into(),
+            name: "Alice".into(),
             password: "incorrecta".into(),
         },
-        hello("Ana\x1b"),
+        hello("Alice\x1b"),
     ] {
         let mut client = connect(server.addr);
         client.send(&request).unwrap();
         wait_for(&mut client, |r| matches!(r, Reply::Error(_)));
     }
 
-    let mut ana = login(server.addr, "Ana");
+    let mut alice = login(server.addr, "Alice");
     for action in [
         Action::Chat("\x1b[2J".into()),
         Action::Move(i32::MIN, 0),
         Action::Select(99),
     ] {
-        ana.send(&Request::Act(action)).unwrap();
-        wait_for(&mut ana, |r| matches!(r, Reply::Notice(_)));
+        alice.send(&Request::Act(action)).unwrap();
+        wait_for(&mut alice, |r| matches!(r, Reply::Notice(_)));
     }
-    ana.send(&Request::Act(Action::Pause(true))).unwrap();
-    ana.send(&Request::Act(Action::Move(-1, 0))).unwrap();
-    ana.send(&Request::Act(Action::Map(Pos::default())))
+    alice.send(&Request::Act(Action::Pause(true))).unwrap();
+    alice.send(&Request::Act(Action::Move(-1, 0))).unwrap();
+    alice.send(&Request::Act(Action::Map(Pos::default())))
         .unwrap();
-    wait_for(&mut ana, |r| matches!(r, Reply::Map(..)));
-    ana.send(&Request::Act(Action::Pause(false))).unwrap();
-    ana.send(&Request::Act(Action::Chat("De vuelta".into())))
+    wait_for(&mut alice, |r| matches!(r, Reply::Map(..)));
+    alice.send(&Request::Act(Action::Pause(false))).unwrap();
+    alice.send(&Request::Act(Action::Chat("Back again".into())))
         .unwrap();
-    wait_for(&mut ana, |r| matches!(r, Reply::Chat(_)));
+    wait_for(&mut alice, |r| matches!(r, Reply::Chat(_)));
     let state = server.finish();
-    assert_eq!(state.players["Ana"].slot, 0);
-    assert_eq!(state.players["Ana"].loc.pos, Pos::default());
+    assert_eq!(state.players["Alice"].slot, 0);
+    assert_eq!(state.players["Alice"].loc.pos, Pos::default());
 }

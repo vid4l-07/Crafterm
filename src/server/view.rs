@@ -1,5 +1,5 @@
-//! Construcción de vistas por conexión. El filtrado ocurre antes de serializar:
-//! no basta con esconder los sprites en el cliente.
+//! Build per-connection views. Filter before serialization:
+//! hiding sprites on the client alone is insufficient.
 use super::*;
 use std::collections::HashSet;
 use world::{Light, LitCell};
@@ -142,11 +142,11 @@ impl View {
                 } else if structure
                     && let Some(known) = g.state.changes.get(&at).and_then(|c| c.known_as.get(name))
                 {
-                    // Mantener el último aspecto visto, sin revelar a distancia
-                    // que otro jugador ha abierto o cerrado una puerta.
+                    // Keep the last observed appearance without remotely revealing
+                    // whether another player has opened or closed a door.
                     tile.object = Some(known.clone());
                 } else {
-                    // Las vetas de una cueva son indistinguibles de la roca desnuda.
+                    // Hidden cave veins look identical to bare rock.
                     tile.object = match tile.object.as_deref() {
                         Some("wall" | "door") => Some("wall".into()),
                         Some("cave_wall" | "bedrock") => Some("cave_wall".into()),

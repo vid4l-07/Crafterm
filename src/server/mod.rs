@@ -1,5 +1,5 @@
-//! Simulación de un solo escritor. Las acciones de todos los clientes se
-//! intercalan en orden de recepción antes de avanzar el reloj compartido.
+//! Single-writer simulation. Interleave actions from all clients in
+//! arrival order before advancing the shared clock.
 mod actions;
 mod combat;
 mod creatures;
@@ -51,7 +51,7 @@ impl Game {
     pub fn new(state: Save, pvp: bool) -> Result<Self, String> {
         state.generation.validate()?;
         if !state.rules.validate() {
-            return Err("Parámetros de simulación inválidos".into());
+            return Err("Invalid simulation parameters".into());
         }
         let data = Data::load()?;
         state.check_catalog(&data)?;
@@ -69,7 +69,7 @@ impl Game {
     }
     pub fn join(&mut self, name: &str) -> Result<(), String> {
         if !safe_name(name) || self.online.contains_key(name) {
-            return Err("Nombre no válido u ocupado".into());
+            return Err("Invalid name or name already in use".into());
         }
         self.state.players.entry(name.into()).or_default();
         let loc = self.player(name).loc;
@@ -126,7 +126,7 @@ impl Game {
             ..Default::default()
         })
     }
-    // Recordar una construcción no modifica la casilla ni invalida las demás vistas.
+    // Remembering a structure does not change its tile or invalidate other views.
     fn remember_structure(&mut self, name: &str, loc: Location) {
         if let Some(change) = self.state.changes.get_mut(&loc)
             && let Some(id) = &change.tile.object

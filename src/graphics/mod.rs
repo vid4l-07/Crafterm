@@ -1,4 +1,4 @@
-//! Presentación sin dependencias de la simulación. El origen está arriba a la izquierda.
+//! Rendering independent of simulation. The origin is at the top left.
 
 mod camera;
 mod frame;

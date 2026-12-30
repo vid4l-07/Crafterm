@@ -16,7 +16,7 @@ use crossterm::{
 
 use super::{Frame, frame::Label};
 
-/// Mantiene la sesión de terminal hasta que el cliente sale o propaga un error.
+/// Keep the terminal session alive until the client exits or returns an error.
 pub struct Terminal {
     diff: Diff,
 }
@@ -24,8 +24,8 @@ pub struct Terminal {
 impl Terminal {
     pub fn enter() -> io::Result<Self> {
         enable_raw_mode()?;
-        // Crear el guardián antes del primer cambio de pantalla para cubrir
-        // también los errores de escritura durante la inicialización.
+        // Create the guard before the first screen change to also handle
+        // write failures during initialization.
         let terminal = Self {
             diff: Diff::default(),
         };
@@ -81,8 +81,8 @@ struct Diff {
 }
 
 impl Diff {
-    /// La caché guarda el resultado compuesto. Cambiar el fondo detrás de una
-    /// etiqueta no invalida toda la fila ni el resto del fotograma.
+    /// Cache the composed result. Changing the background behind a label
+    /// does not invalidate the entire row or the rest of the frame.
     fn encode(&mut self, frame: &Frame) -> io::Result<&[u8]> {
         self.bytes.clear();
         let dimensions = (frame.width, frame.rows);
@@ -148,10 +148,10 @@ mod tests {
         let encoded = str::from_utf8(diff.encode(&frame).unwrap()).unwrap();
         assert!(encoded.contains("\x1b[38;2;10;20;30m\x1b[48;2;90;89;88m▀"));
         assert!(diff.encode(&frame).unwrap().is_empty());
-        frame.text(1, 1, "á", [1; 3], [2; 3]);
+        frame.text(1, 1, "é", [1; 3], [2; 3]);
         let encoded = str::from_utf8(diff.encode(&frame).unwrap()).unwrap();
         assert!(encoded.contains("\x1b[2;2H"));
-        assert!(encoded.contains('á') && !encoded.contains('▀'));
+        assert!(encoded.contains('é') && !encoded.contains('▀'));
         frame.clear([0; 3]);
         let encoded = str::from_utf8(diff.encode(&frame).unwrap()).unwrap();
         assert_eq!(encoded.matches('▀').count(), 1);

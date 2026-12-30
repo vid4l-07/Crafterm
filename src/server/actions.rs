@@ -5,7 +5,7 @@ pub(super) type Outcome = Result<(), String>;
 impl Game {
     pub fn act(&mut self, n: &str, a: Action) -> Outcome {
         if !self.online.contains_key(n) {
-            return Err("Jugador desconectado".into());
+            return Err("Player disconnected".into());
         }
         if self.player(n).hp == 0 {
             if matches!(a, Action::Respawn) {
@@ -16,11 +16,11 @@ impl Game {
                 player.food = 100;
                 return Ok(());
             }
-            return Err("Debes reaparecer".into());
+            return Err("You must respawn".into());
         }
         let here = self.player(n).loc;
         if self.online[n].sleeping {
-            self.wake(n, "Te has levantado");
+            self.wake(n, "You got out of bed");
             if matches!(a, Action::Use(pos) if here.at(pos)==self.player(n).spawn) {
                 return Ok(());
             }
@@ -40,7 +40,7 @@ impl Game {
             Action::Eat => {
                 let food = self.held(n).map_or(0, |s| self.data.items[&s.id].food);
                 if food == 0 || self.player(n).food == 100 {
-                    return Err("No puedes comer eso ahora".into());
+                    return Err("You cannot eat that now".into());
                 }
                 let p = self.player_mut(n);
                 p.bag.take(p.slot, 1)?;
@@ -70,12 +70,12 @@ impl Game {
                 Ok(())
             }
             Action::Craft(i) => self.craft(n, i, here),
-            _ => Err("Acción inválida".into()),
+            _ => Err("Invalid action".into()),
         }
     }
     fn walk(&mut self, n: &str, x: i32, y: i32) -> Outcome {
         if x.unsigned_abs() > 1 || y.unsigned_abs() > 1 || (x, y) == (0, 0) {
-            return Err("Dirección inválida".into());
+            return Err("Invalid direction".into());
         }
         let now = self.state.tick;
         if self.online[n].step > now {
@@ -84,7 +84,7 @@ impl Game {
         let a = self.player(n).loc;
         let b = a.at(a.pos.offset(x, y));
         if !self.can_step(a, b) || self.occupied_except(b, n) {
-            return Err("Paso bloqueado".into());
+            return Err("Path blocked".into());
         }
         let delay = self.delay(a.pos.dist(b.pos) / self.state.rules.speed);
         let s = self.session(n);
@@ -153,7 +153,7 @@ impl Game {
     }
     fn craft(&mut self, n: &str, i: usize, loc: Location) -> Outcome {
         let stations = self.stations(loc);
-        let recipe = self.data.recipes.get(i).ok_or("Receta inexistente")?;
+        let recipe = self.data.recipes.get(i).ok_or("Unknown recipe")?;
         let bag = &mut self.state.players.get_mut(n).unwrap().bag;
         if recipe.station.as_deref() == Some("furnace") {
             let (at, _) = stations
@@ -166,7 +166,7 @@ impl Game {
                             .get(l)
                             .is_none_or(|c| c.furnace.is_none())
                 })
-                .ok_or("Necesitas un horno libre cerca")?;
+                .ok_or("You need an idle furnace nearby")?;
             let output = bag.consume(&self.data, i, &["furnace".into()])?;
             let finish = self.state.tick + self.state.rules.furnace_seconds * self.state.rules.hz;
             self.edit(*at).furnace = Some((finish, output));
@@ -195,7 +195,7 @@ impl Game {
     }
     fn interact(&mut self, n: &str, l: Location) -> Outcome {
         if !self.reachable(n, l) {
-            return Err("Fuera de alcance".into());
+            return Err("Out of reach".into());
         }
         if self.state.drops.contains_key(&l) {
             return self.pickup(n, l);
@@ -222,7 +222,7 @@ impl Game {
             Some("door") => self.edit(l).tile.object = Some("open_door".into()),
             Some("open_door") => {
                 if self.occupied_except(l, "") {
-                    return Err("Puerta ocupada".into());
+                    return Err("Doorway occupied".into());
                 }
                 self.edit(l).tile.object = Some("door".into())
             }
@@ -238,22 +238,22 @@ impl Game {
                     .recipes
                     .iter()
                     .any(|r| r.station.as_deref() == Some(id)) => {}
-            _ => return Err("Nada que usar aquí".into()),
+            _ => return Err("Nothing to use here".into()),
         }
         self.remember_structure(n, l);
         Ok(())
     }
     fn place(&mut self, n: &str, l: Location) -> Outcome {
         if !self.reachable(n, l) {
-            return Err("Fuera de alcance".into());
+            return Err("Out of reach".into());
         }
-        let held = self.held(n).ok_or("Selecciona un objeto")?;
+        let held = self.held(n).ok_or("Select an item")?;
         let item = &self.data.items[&held.id];
         let till = item.tool == "hoe";
         let id = if till {
             "farmland".into()
         } else {
-            item.place.clone().ok_or("Objeto no colocable")?
+            item.place.clone().ok_or("Item cannot be placed")?
         };
         let tile = self.tile(l);
         if tile.object.is_some()
@@ -262,7 +262,7 @@ impl Game {
             || (id == "crop" && tile.floor.as_deref() != Some("farmland"))
             || (self.data.blocks[&id].solid && self.occupied_except(l, ""))
         {
-            return Err("Casilla incompatible u ocupada".into());
+            return Err("Incompatible or occupied tile".into());
         }
         let slot = self.player(n).slot;
         if till {
@@ -299,14 +299,14 @@ impl Game {
     }
     pub(super) fn start_work(&mut self, n: &str, l: Location) -> Outcome {
         if !self.reachable(n, l) {
-            return Err("Fuera de alcance".into());
+            return Err("Out of reach".into());
         }
         let t = self.tile(l);
         let id = t
             .object
             .as_ref()
             .or(t.floor.as_ref())
-            .ok_or("No hay nada que extraer")?
+            .ok_or("Nothing to harvest")?
             .clone();
         if self
             .state
@@ -314,11 +314,11 @@ impl Game {
             .get(&l)
             .is_some_and(|c| c.furnace.is_some())
         {
-            return Err("Horno en marcha".into());
+            return Err("Furnace is running".into());
         }
         let b = &self.data.blocks[&id];
         if b.seconds == 0. {
-            return Err("Estructura permanente".into());
+            return Err("Permanent structure".into());
         }
         let tier = self
             .held(n)
@@ -326,7 +326,7 @@ impl Game {
             .filter(|i| i.tool == b.tool)
             .map_or(0, |i| i.tier);
         if tier < b.tier {
-            return Err(format!("Necesitas {} de nivel {}", b.tool, b.tier));
+            return Err(format!("Requires a tier {} {} tool", b.tier, b.tool));
         }
         if self.online[n].work.as_ref().is_some_and(|w| w.loc == l) {
             return Ok(());

@@ -73,7 +73,7 @@ impl Rules {
     }
 }
 
-// JSON exige claves de texto. Los índices espaciales se escriben como pares.
+// JSON requires string keys. Spatial indices are serialized as pairs.
 mod spatial {
     use super::*;
     pub fn serialize<S: serde::Serializer, T: Serialize>(
@@ -177,7 +177,7 @@ impl Save {
                 .any(|p| p.slot >= 9 || p.bag.slots.len() != 29)
         {
             return Err(io::Error::other(
-                "Versión o parámetros de partida incompatibles",
+                "Incompatible save version or parameters",
             ));
         }
         Ok(s)
@@ -197,8 +197,8 @@ impl Save {
 }
 
 impl Save {
-    /// Los IDs sobreviven a las actualizaciones de contenido. Detectar
-    /// referencias obsoletas antes de abrir o reescribir el mundo.
+    /// IDs persist across content updates. Detect stale references
+    /// before opening or rewriting a world.
     pub(super) fn check_catalog(&self, data: &crate::content::Data) -> Result<(), String> {
         let check_stack = |s: &Stack| {
             data.items.get(&s.id).is_some_and(|item| {
@@ -216,7 +216,7 @@ impl Save {
             .chain(self.generation.cave_ores.keys())
             .any(|id| !data.blocks.contains_key(id))
         {
-            return Err("Bloque de generación desconocido".into());
+            return Err("Unknown world generation block".into());
         }
         for p in self.players.values() {
             if p.bag.slots.len() != 29
@@ -229,7 +229,7 @@ impl Save {
                         .is_some_and(|s| data.items[&s.id].equip != Some(i))
                 })
             {
-                return Err("Datos de jugador incompatibles".into());
+                return Err("Incompatible player data".into());
             }
         }
         for c in self.changes.values() {
@@ -244,13 +244,13 @@ impl Save {
                     .is_some_and(|inv| inv.slots.len() != 27 || !check_bag(inv))
                 || c.furnace.as_ref().is_some_and(|(_, s)| !check_stack(s))
             {
-                return Err("Construcción incompatible con el catálogo".into());
+                return Err("Structure incompatible with the content catalog".into());
             }
         }
         if self.mobs.iter().any(|m| !data.mobs.contains_key(&m.kind))
             || !self.drops.values().flatten().all(check_stack)
         {
-            return Err("Criatura u objeto de la partida desconocido".into());
+            return Err("Unknown creature or item in save".into());
         }
         Ok(())
     }

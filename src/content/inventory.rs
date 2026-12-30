@@ -9,7 +9,7 @@ const CHEST_START: usize = BAG + ARMOR;
 pub struct Stack {
     pub id: String,
     pub count: u16,
-    /// Usos restantes. Cero para materiales sin desgaste.
+    /// Remaining uses. Zero for materials without durability.
     pub wear: u16,
 }
 
@@ -33,7 +33,7 @@ impl Inventory {
         }
     }
 
-    /// La armadura equipada queda fuera de las operaciones automáticas.
+    /// Automatic inventory operations exclude equipped armor.
     pub fn count(&self, id: &str) -> u16 {
         self.slots
             .iter()
@@ -43,15 +43,15 @@ impl Inventory {
             .fold(0, |total, stack| total.saturating_add(stack.count))
     }
 
-    /// Comprueba el espacio antes de modificar nada. Completa las pilas
-    /// empezadas antes de ocupar huecos nuevos en la barra rápida.
+    /// Check capacity before changing anything. Fill existing stacks
+    /// before occupying empty hotbar slots.
     pub fn add(&mut self, data: &Data, mut stack: Stack) -> Result<(), String> {
-        let item = data.items.get(&stack.id).ok_or("Objeto desconocido")?;
+        let item = data.items.get(&stack.id).ok_or("Unknown item")?;
         if stack.count == 0
             || stack.wear > item.durability
             || (item.durability > 0 && stack.wear == 0)
         {
-            return Err("Pila incorrecta".into());
+            return Err("Invalid stack".into());
         }
         let capacity = self
             .slots
@@ -64,7 +64,7 @@ impl Inventory {
             })
             .fold(0, u16::saturating_add);
         if capacity < stack.count {
-            return Err("Inventario lleno".into());
+            return Err("Inventory full".into());
         }
 
         for s in self
@@ -95,15 +95,15 @@ impl Inventory {
         Ok(())
     }
 
-    /// n = 0 extrae la pila completa.
+    /// n = 0 removes the entire stack.
     pub fn take(&mut self, index: usize, n: u16) -> Result<Stack, String> {
-        let slot = self.slots.get_mut(index).ok_or("Índice inválido")?;
-        let stack = slot.as_mut().ok_or("Hueco vacío")?;
+        let slot = self.slots.get_mut(index).ok_or("Invalid index")?;
+        let stack = slot.as_mut().ok_or("Empty slot")?;
         if n > stack.count {
-            return Err("Cantidad insuficiente".into());
+            return Err("Insufficient quantity".into());
         }
         if n == 0 || n == stack.count {
-            return slot.take().ok_or_else(|| "Hueco vacío".into());
+            return slot.take().ok_or_else(|| "Empty slot".into());
         }
         stack.count -= n;
         Ok(Stack {
@@ -114,7 +114,7 @@ impl Inventory {
 
     pub fn remove(&mut self, id: &str, mut n: u16) -> Result<(), String> {
         if n == 0 || self.count(id) < n {
-            return Err(format!("Falta {id}"));
+            return Err(format!("Missing {id}"));
         }
         for slot in self.slots.iter_mut().take(BAG) {
             if let Some(stack) = slot
@@ -134,8 +134,8 @@ impl Inventory {
         Ok(())
     }
 
-    /// El protocolo numera primero la mochila, después el equipo y al final
-    /// el cofre. El servidor solo entrega el cofre cuando está al alcance.
+    /// Protocol indices start with the bag, then equipment, then the chest.
+    /// The server only provides chest contents while it is within reach.
     pub fn transfer(
         &mut self,
         data: &Data,
@@ -145,14 +145,14 @@ impl Inventory {
         n: u16,
     ) -> Result<(), String> {
         if from == to || self.slots.len() != CHEST_START || from.max(to) >= CHEST_START + BAG {
-            return Err("Índice inválido".into());
+            return Err("Invalid index".into());
         }
         let mut slots = self
             .slots
             .iter_mut()
             .chain(chest.into_iter().flat_map(|c| &mut c.slots));
-        let first = slots.nth(from.min(to)).ok_or("Cofre cerrado")?;
-        let second = slots.nth(from.abs_diff(to) - 1).ok_or("Cofre cerrado")?;
+        let first = slots.nth(from.min(to)).ok_or("Chest closed")?;
+        let second = slots.nth(from.abs_diff(to) - 1).ok_or("Chest closed")?;
         let (src, dst) = if from < to {
             (first, second)
         } else {
@@ -166,16 +166,16 @@ impl Inventory {
                     .get(&stack.id)
                     .is_some_and(|item| item.equip == Some(index - BAG))
         };
-        let stack = src.as_mut().ok_or("Hueco vacío")?;
-        let limit = data.items.get(&stack.id).ok_or("Objeto desconocido")?.stack;
+        let stack = src.as_mut().ok_or("Empty slot")?;
+        let limit = data.items.get(&stack.id).ok_or("Unknown item")?.stack;
         if !accepts(to, stack) || n > stack.count {
-            return Err("Movimiento inválido".into());
+            return Err("Invalid move".into());
         }
         let quantity = if n == 0 { stack.count } else { n };
         match dst {
             Some(other) if other.id != stack.id => {
                 if quantity != stack.count || !accepts(from, other) {
-                    return Err("Intercambio incompatible".into());
+                    return Err("Incompatible swap".into());
                 }
                 std::mem::swap(src, dst);
                 return Ok(());
@@ -183,7 +183,7 @@ impl Inventory {
             Some(other) => {
                 let room = limit.saturating_sub(other.count);
                 if room == 0 || n > room {
-                    return Err("La pila no tiene espacio".into());
+                    return Err("Stack is full".into());
                 }
                 let moved = quantity.min(room);
                 other.count += moved;
@@ -203,19 +203,19 @@ impl Inventory {
         Ok(())
     }
 
-    /// Simula el pago en una copia. Así también se contemplan ingredientes
-    /// repetidos y huecos liberados por la propia receta.
+    /// Simulate consumption on a copy to handle repeated ingredients
+    /// and slots freed by the recipe itself.
     fn prepare(
         &self,
         data: &Data,
         index: usize,
         stations: &[String],
     ) -> Result<(Self, Stack), String> {
-        let recipe = data.recipes.get(index).ok_or("Receta inexistente")?;
+        let recipe = data.recipes.get(index).ok_or("Unknown recipe")?;
         if let Some(id) = &recipe.station
             && !stations.contains(id)
         {
-            return Err(format!("Requiere {}", data.blocks[id].name));
+            return Err(format!("Requires {}", data.blocks[id].name));
         }
         let mut next = self.clone();
         for (id, count) in &recipe.cost {
@@ -224,7 +224,7 @@ impl Inventory {
         Ok((next, data.stack(&recipe.out.0, recipe.out.1)))
     }
 
-    /// El horno conserva el producto hasta que termine la fundición.
+    /// The furnace holds its output until smelting finishes.
     pub fn consume(
         &mut self,
         data: &Data,

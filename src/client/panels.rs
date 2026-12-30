@@ -3,9 +3,9 @@ use scene::{item_info, landscape, slot};
 
 const GRID_TOP: i32 = 3;
 const CHEST_START: usize = BAG + ARMOR;
-const EQUIPMENT: [&str; ARMOR] = ["Casco", "Coraza"];
+const EQUIPMENT: [&str; ARMOR] = ["Helmet", "Chestplate"];
 const SLOT_WIDTH: i32 = 5;
-const EQUIPMENT_STRIDE: i32 = 8;
+const EQUIPMENT_STRIDE: i32 = 10;
 const SEARCH_ROW: i32 = 2;
 const RECIPE_TOP: i32 = SEARCH_ROW + 1;
 const SEARCH_LIMIT: usize = 34;
@@ -234,30 +234,30 @@ impl Play {
             Panel::Dead | Panel::Pause => {
                 s.bar(s.w / 2 - 28, mid - 5, 56, 11, INK);
                 if self.panel == Panel::Dead {
-                    s.center(mid - 3, "HAS CAÍDO", RED, INK);
+                    s.center(mid - 3, "YOU DIED", RED, INK);
                     s.center(
                         mid - 1,
                         &format!(
-                            "Tu equipo queda en {}, {}",
+                            "Your items are at {}, {}",
                             status.loc.pos.x, status.loc.pos.y
                         ),
                         TEXT,
                         INK,
                     );
-                    s.center(mid + 2, "Intro · Reaparecer     Esc · Salir", GOLD, INK)
+                    s.center(mid + 2, "Enter · Respawn     Esc · Exit", GOLD, INK)
                 } else {
                     s.center(mid - 4, "O U T   O F   B O U N D S", GOLD, INK);
                     let exit = if self.demo {
-                        "Intro · Continuar    Q · Salir"
+                        "Enter · Resume    Q · Exit"
                     } else {
-                        "Intro · Continuar    Q · Volver al menú"
+                        "Enter · Resume    Q · Back to menu"
                     };
                     s.center(mid - 2, exit, TEXT, INK);
                     let keys = |id: &str| c.keys[id].as_str();
                     s.center(
                         mid,
                         &format!(
-                            "{} Mochila   {} Fabricar   {} Usar   {} Mapa",
+                            "{} Inventory   {} Craft   {} Use   {} Map",
                             keys("bag"),
                             keys("craft"),
                             keys("use"),
@@ -268,14 +268,14 @@ impl Play {
                     );
                     s.center(
                         mid + 2,
-                        "Flechas · Apuntar    Espacio · Golpear",
+                        "Arrows · Aim    Space · Attack",
                         FAINT,
                         INK,
                     );
                     let note = if self.demo {
-                        "Demo · El progreso se pierde al salir"
+                        "Demo · Progress is lost on exit"
                     } else {
-                        "En LAN el mundo sigue en marcha"
+                        "LAN games keep running while paused"
                     };
                     s.center(mid + 3, note, FAINT, INK)
                 }
@@ -319,15 +319,15 @@ impl Play {
                 point(s, status.loc.pos, WHITE);
                 s.frame.pixel(x, y, GOLD);
                 let area = if status.loc.zone == Zone::Surface {
-                    "Superficie"
+                    "Surface"
                 } else {
-                    "Mazmorra"
+                    "Dungeon"
                 };
                 s.text(
                     1,
                     0,
                     &format!(
-                        "{area} · {}, {}   Centro {}, {}",
+                        "{area} · {}, {}   Center {}, {}",
                         status.loc.pos.x, status.loc.pos.y, self.center.x, self.center.y
                     ),
                     TEXT,
@@ -335,7 +335,7 @@ impl Play {
                 );
                 s.center(
                     s.h - 1,
-                    "Flechas · Desplazar   Inicio · Centrar   Rojo · Muerte",
+                    "Arrows · Pan   Home · Center   Red · Death",
                     FAINT,
                     INK,
                 )
@@ -353,7 +353,7 @@ impl Play {
     fn inventory(&self, s: &mut Screen) {
         s.frame.clear(INK);
         let layout = InventoryLayout::new(s.w, s.h, self.chest.is_some());
-        s.center(0, "M O C H I L A", GREEN, INK);
+        s.center(0, "I N V E N T O R Y", GREEN, INK);
         for i in 0..self.inventory_len() {
             let (x, y, h) = layout.slot(i);
             let bg = if i < HOTBAR_SLOTS { HOTBAR } else { PANEL };
@@ -368,37 +368,37 @@ impl Play {
             s.text(label_x, y - 1, label, FAINT, INK);
         }
         if self.chest.is_some() {
-            s.text(layout.left + 42, layout.chest_top - 1, "COFRE ↓", GOLD, INK)
+            s.text(layout.left + 42, layout.chest_top - 1, "CHEST ↓", GOLD, INK)
         }
         if let Some(st) = self.stack(self.cursor) {
             s.center(s.h - 4, &item_info(&s.data, st), TEXT, INK)
         }
         let action = if let Some((_, n)) = self.carry {
             if n == 0 {
-                "Mover pila · elige destino"
+                "Move stack · choose destination"
             } else {
-                "Mover mitad · elige destino"
+                "Move half · choose destination"
             }
         } else {
-            "Intro / clic · mover   H / derecho · dividir   Q · soltar"
+            "Enter / click · move   H / right-click · split   Q · drop"
         };
         s.center(s.h - 2, action, GOLD, INK);
         s.center(
             s.h - 1,
-            "Flechas · Seleccionar     Esc · Cerrar",
+            "Arrows · Select     Esc · Close",
             FAINT,
             INK,
         )
     }
     fn recipes(&self, s: &mut Screen) {
         s.frame.clear(INK);
-        s.center(0, "F A B R I C A C I Ó N", GREEN, INK);
+        s.center(0, "C R A F T I N G", GREEN, INK);
         let left = (s.w - RECIPE_WIDTH) / 2;
         let p = self.status.as_ref().unwrap();
         let search = if self.searching {
-            format!("Buscar: {}_", self.input)
+            format!("Search: {}_", self.input)
         } else {
-            "/ o Tab · Buscar por nombre".into()
+            "/ or Tab · Search by name".into()
         };
         s.bar(left, SEARCH_ROW, RECIPE_WIDTH, 1, PANEL);
         s.text(left + 1, SEARCH_ROW, &search, GOLD, PANEL);
@@ -411,15 +411,15 @@ impl Play {
             PANEL,
         );
         let hint = if self.searching {
-            "↑ ↓ Elegir · Intro Fabricar · Esc Quitar filtro"
+            "↑ ↓ Select · Enter Craft · Esc Clear filter"
         } else {
-            "↑ ↓ Elegir · Intro Fabricar · Esc Cerrar"
+            "↑ ↓ Select · Enter Craft · Esc Close"
         };
         s.center(s.h - 1, hint, FAINT, INK);
         if self.recipe_ids.is_empty() {
             s.center(
                 s.h / 2,
-                "Sin resultados · Retroceso para corregir",
+                "No results · Backspace to edit",
                 FAINT,
                 INK,
             );
@@ -437,7 +437,7 @@ impl Play {
             let station = r
                 .station
                 .as_ref()
-                .map_or("A mano", |id| &s.data.blocks[id].name);
+                .map_or("By hand", |id| &s.data.blocks[id].name);
             let ok = r.cost.iter().all(|(id, k)| self.bag.count(id) >= *k)
                 && r.station.as_ref().is_none_or(|id| p.stations.contains(id));
             let bg = if self.cursor == i { SELECT } else { INK };
@@ -469,7 +469,7 @@ impl Play {
     }
 }
 
-/// El dibujo y el ratón usan los mismos límites, incluidos los huecos entre filas.
+/// Drawing and mouse hit testing share bounds, including gaps between rows.
 struct InventoryLayout {
     left: i32,
     height: i32,
@@ -482,10 +482,10 @@ struct InventoryLayout {
 impl InventoryLayout {
     fn new(width: i32, rows: i32, chest: bool) -> Self {
         let height = if chest && rows < 29 { 2 } else { 3 };
-        // Una fila de separación y otra para los nombres del equipo.
+        // One spacer row and one row for equipment labels.
         let equipment_top = GRID_TOP + 3 * height + 2;
         let equipment_end = equipment_top + height;
-        // Reservar las cuatro últimas filas para la descripción y los controles.
+        // Reserve the bottom four rows for descriptions and controls.
         let available = rows - 4 - equipment_end;
         let chest_height = if available >= 10 { 3 } else { 2 };
         let chest_top = equipment_end + (available - 3 * chest_height).clamp(1, 2);
@@ -549,6 +549,10 @@ mod tests {
                 assert_eq!(y, row);
                 assert!((x + right + SLOT_WIDTH - w).abs() <= 1);
                 assert!(x + SLOT_WIDTH < right);
+                let label_end = x + (SLOT_WIDTH - EQUIPMENT[0].len() as i32) / 2
+                    + EQUIPMENT[0].len() as i32;
+                let next_label = right + (SLOT_WIDTH - EQUIPMENT[1].len() as i32) / 2;
+                assert!(label_end < next_label);
                 assert_eq!(y, GRID_TOP + 3 * height + 2);
                 for i in BAG..CHEST_START {
                     let (left, top, _) = layout.slot(i);
@@ -579,10 +583,10 @@ mod tests {
     #[test]
     fn search_keeps_catalog_indices_for_crafting() {
         let data = Data::load().unwrap();
-        let results = recipe_ids(&data, "  HIERRO  pico ");
+        let results = recipe_ids(&data, "  IRON  pickaxe ");
         assert_eq!(results.len(), 1);
         assert_eq!(data.recipes[results[0]].out.0, "iron_pick");
-        assert!(recipe_ids(&data, "pico inexistente").is_empty());
+        assert!(recipe_ids(&data, "nonexistent pickaxe").is_empty());
         assert_eq!(
             recipe_ids(&data, "  "),
             (0..data.recipes.len()).collect::<Vec<_>>()
@@ -591,7 +595,7 @@ mod tests {
 
     #[test]
     fn search_accepts_accented_and_unaccented_names() {
-        assert_eq!(normalize("CARBÓN"), normalize("carbon"));
-        assert_eq!(normalize("Carbo\u{301}n"), normalize("carbón"));
+        assert_eq!(normalize("CAFÉ"), normalize("cafe"));
+        assert_eq!(normalize("Cafe\u{301}"), normalize("café"));
     }
 }

@@ -1,5 +1,5 @@
-//! El mismo bucle atiende las conexiones y ejecuta la simulación. Ningún
-//! cliente puede hacer esperar al resto por una lectura o escritura parcial.
+//! One loop handles connections and runs the simulation. No client
+//! can block the others with a partial read or write.
 use super::{Game, Player, Save, view::View};
 use crate::{protocol::*, shared::*};
 use std::{
@@ -24,7 +24,7 @@ const MAP_INTERVAL: Duration = Duration::from_millis(100);
 pub struct Options {
     pub addr: String,
     pub name: String,
-    /// Sin ruta, el mundo existe únicamente en memoria.
+    /// Without a path, the world exists only in memory.
     pub path: Option<PathBuf>,
     pub seed: u64,
     pub pvp: bool,
@@ -38,8 +38,8 @@ pub struct Server {
     listener: TcpListener,
     discovery: Option<UdpSocket>,
     peers: Vec<Peer>,
-    // El archivo de partida se reemplaza en cada guardado. Bloquear un
-    // archivo contiguo mantiene la exclusión incluso después del rename.
+    // Each save replaces the world file. Locking a separate adjacent
+    // file maintains exclusive access even after the rename.
     _lock: Option<File>,
 }
 
@@ -55,7 +55,7 @@ impl Server {
                 .truncate(false)
                 .open(path.with_extension("lock"))?;
             file.try_lock()
-                .map_err(|e| io::Error::other(format!("No se puede bloquear el mundo: {e}")))?;
+                .map_err(|e| io::Error::other(format!("Cannot lock world: {e}")))?;
             if path.try_exists()? {
                 (Save::load(path)?, Some(file), false)
             } else {
@@ -74,7 +74,7 @@ impl Server {
                     socket.set_nonblocking(true)?;
                     Some(socket)
                 }
-                // Otro mundo en la misma máquina puede anunciarse ya.
+                // Another world on this machine may already be advertising.
                 Err(e) if e.kind() == ErrorKind::AddrInUse => None,
                 Err(e) => return Err(e),
             }
@@ -125,7 +125,7 @@ impl Server {
                 self.save()?;
                 last_save = Instant::now();
             }
-            // Evitar una ráfaga de actualizaciones tras un guardado lento.
+            // Avoid a burst of updates after a slow save.
             next = (next + period).max(Instant::now());
             thread::sleep(next.saturating_duration_since(Instant::now()));
         }
@@ -167,7 +167,7 @@ impl Server {
                     if self.peers.len() < limit {
                         self.peers.push(Peer::new(wire));
                     } else {
-                        let _ = wire.send(&Reply::Error("Servidor lleno".into()));
+                        let _ = wire.send(&Reply::Error("Server full".into()));
                     }
                 }
                 Err(e) if e.kind() == ErrorKind::WouldBlock => break,
@@ -248,7 +248,7 @@ impl Peer {
         messages: &mut Vec<Reply>,
     ) -> io::Result<()> {
         if self.name.is_none() && Instant::now() >= self.login_deadline {
-            return self.reject("Tiempo de identificación agotado");
+            return self.reject("Handshake timed out");
         }
         for _ in 0..COMMANDS_PER_TICK {
             let Some(request) = self.wire.recv::<Request>(MAX_COMMAND)? else {
@@ -264,10 +264,10 @@ impl Peer {
                     },
                 ) => {
                     if version != VERSION {
-                        return self.reject("Versión de protocolo incompatible");
+                        return self.reject("Incompatible protocol version");
                     }
                     if !options.password.is_empty() && password != options.password {
-                        return self.reject("Contraseña incorrecta");
+                        return self.reject("Incorrect password");
                     }
                     if let Err(reason) = game.join(&name) {
                         return self.reject(&reason);
@@ -284,7 +284,7 @@ impl Peer {
                                 || now < self.next_chat
                             {
                                 self.wire.send(&Reply::Notice(
-                                    "Mensaje inválido o demasiado frecuente".into(),
+                                    "Invalid message or rate limit exceeded".into(),
                                 ))?;
                             } else {
                                 self.next_chat = now + CHAT_INTERVAL;
@@ -302,10 +302,10 @@ impl Peer {
                             let craft = match action {
                                 Action::Craft(i) => game.data.recipes.get(i).map(|r| {
                                     if r.station.as_deref() == Some("furnace") {
-                                        "Horno encendido · recoge el resultado con F".to_string()
+                                        "Furnace started · collect the output with F".to_string()
                                     } else {
                                         format!(
-                                            "Creado · {} ×{}",
+                                            "Crafted · {} ×{}",
                                             game.data.items[&r.out.0].name, r.out.1
                                         )
                                     }
@@ -323,7 +323,7 @@ impl Peer {
                         }
                     }
                 }
-                _ => return self.reject("Identificación fuera de secuencia"),
+                _ => return self.reject("Unexpected handshake"),
             }
         }
         Ok(())
@@ -356,8 +356,8 @@ fn map_area(player: &Player, center: Pos) -> Reply {
     let min = center.offset(-MAP_RADIUS, -MAP_RADIUS);
     let max = center.offset(MAP_RADIUS, MAP_RADIUS);
     let mut cells = Vec::new();
-    // Location se ordena por zona, x, y. Buscar solo el segmento de cada
-    // columna visible evita recorrer todo el historial del jugador.
+    // Location sorts by zone, x, y. Search only the relevant segment of each
+    // visible column to avoid scanning the player's entire exploration history.
     for x in min.x..=max.x {
         let column = |y| player.loc.at(Pos::new(x, y));
         for (loc, ground) in player.explored.range(column(min.y)..=column(max.y)) {

@@ -14,7 +14,7 @@ fn negative_coordinates_and_chunk_borders_use_world_space() {
             ..config.clone()
         },
     );
-    // Elegir otros límites de chunks no debe alterar ni un solo píxel del terreno.
+    // Changing chunk boundaries must not alter a single terrain pixel.
     for y in -37..=34 {
         for x in -35..=45 {
             let p = Pos::new(x, y);
@@ -61,7 +61,7 @@ fn all_biomes_and_resources_occur() {
         }
     }
     for id in ["grass", "forest", "rock", "sand", "water"] {
-        assert!(ground.contains(id), "terreno ausente: {id}");
+        assert!(ground.contains(id), "missing terrain: {id}");
     }
     for id in [
         "tree",
@@ -73,7 +73,7 @@ fn all_biomes_and_resources_occur() {
         "bush",
         "entrance",
     ] {
-        assert!(objects.contains(id), "recurso ausente: {id}");
+        assert!(objects.contains(id), "missing resource: {id}");
     }
     assert!(!objects.contains("crystal_ore"));
 }
@@ -115,7 +115,7 @@ fn caves_have_one_connected_region_and_accessible_ores() {
             for x in 0..config.cave_size {
                 let p = Pos::new(x, y);
                 match cave.get(p).unwrap().object.as_deref() {
-                    None => assert!(seen.contains(&p), "aislada {seed} {p:?}"),
+                    None => assert!(seen.contains(&p), "isolated tile {seed} {p:?}"),
                     Some("exit") => assert_eq!(cave.spawn, p),
                     Some(id) if id.ends_with("_ore") => {
                         assert!(p.neighbors().take(4).any(|q| seen.contains(&q)));
