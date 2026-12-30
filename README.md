@@ -1,6 +1,13 @@
+<div align="center">
+
 # Out of Bounds
 
 A real-time survival sandbox for the Linux terminal. Start empty-handed in a meadow. Hunt, grow crops, build bridges and a home, or venture into caves with an iron pickaxe and a handful of torches. The world follows a day and night cycle and supports multiple players on the same network.
+
+https://github.com/user-attachments/assets/97280a72-fafd-4f77-8fa8-d05f08787c19
+
+</div>
+
 
 The top-down view combines 8 × 8 sprites, RGB lighting, shadows, and a camera dead zone. Explore grasslands, forests, deserts, mountains, rivers, lakes, and independent dungeons. The initial catalog contains 49 items, 26 blocks, 39 recipes, and eight creature species.
 
